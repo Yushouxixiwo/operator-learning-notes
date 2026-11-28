@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10 整网测评与入网验收 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html" aria-current="page"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch10" aria-labelledby="ch10-title">
+  <header class="chapter-header">
+    <span class="chapter-number">10</span>
+    <h1 id="ch10-title">整网测评与入网验收</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch10-1-推理指标字典">1. 推理指标字典</a></li><li><a href="#ch10-2-低时延与高吞吐分别怎样压测">2. 低时延与高吞吐分别怎样压测</a></li><li><a href="#ch10-3-训练性能与数值验收">3. 训练性能与数值验收</a></li><li><a href="#ch10-4-算子入网-ab-与收益归因">4. 算子入网 A/B 与收益归因</a></li></ul>
+  </details>
+  <div class="prose"><p><a href="index.html#contents">返回知识体系大纲</a> · <a href="09-算子入网集成与部署.html">上一章《算子入网集成与部署》</a></p>
+<p>端到端测试要能回答两个问题。<strong>在目标负载下，用户等多久才能看到第一段内容和完整响应？在满足时延与质量目标时，部署能处理多少工作？</strong> 训练则要看每次优化器更新的耗时、吞吐、显存和能否正确继续训练。第 06 章的设备侧时间可帮助定位原因，整网测评需要独立的时钟、样本和对照。</p>
+<h2 id="ch10-1-推理指标字典">1. 推理指标字典</h2>
+<p>以流式生成文本为例。用客户端同一单调时钟记录 <code>t0</code>（发起请求）、<code>t_first</code>（收到首个有效输出 token 或内容事件）、<code>t_last</code>（收到最后一个有效输出 token 或内容事件）。角色字段、空 SSE 事件和连接建立时间要按测试协议处理。若用协议完成事件 <code>t_done</code> 作为 E2E 终点，在报告中写明，并说明 TPOT 是否也采用该终点。记录服务端队列、调度和设备时间时，保存各自时钟口径，用请求 ID 关联。</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>样本单位</th>
+<th>计算与汇总</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TTFT</td>
+<td>请求，ms</td>
+<td><code>t_first − t0</code>。按请求统计 p50、p95、p99，首包无内容时继续等首个有效事件。</td>
+</tr>
+<tr>
+<td>E2E / Request Latency</td>
+<td>请求，ms</td>
+<td>如 <code>t_last − t0</code>，也可按工具定义采用协议完成事件。按请求计算分位数。</td>
+</tr>
+<tr>
+<td>TPOT</td>
+<td>请求，ms/token</td>
+<td>当输出 <code>n &gt; 1</code> 时，若用最后有效 token 为边界，<code>(t_last − t_first)/(n−1)</code>。若按 vLLM CLI 文档的定义，使用同口径的 <code>(E2E−TTFT)/(n−1)</code>。先算每请求，再做分位数。</td>
+</tr>
+<tr>
+<td>ITL</td>
+<td>相邻输出，ms</td>
+<td>按请求内相邻 token 到达时间做差，再对所有合格间隔统计。流事件聚合多个 token 时，只有 chunk 到达间隔可直接观测，报告事件口径或使用有逐 token 时间戳的后端。</td>
+</tr>
+<tr>
+<td>请求吞吐</td>
+<td>窗口，req/s</td>
+<td>窗口内计入的成功请求数 ÷ 窗口秒数。同时记录 offered rate、发送、成功、失败、超时和取消。</td>
+</tr>
+<tr>
+<td>Token 吞吐</td>
+<td>窗口，tokens/s</td>
+<td>约定统计输入、输出或合计，分别给出分子和窗口。输入 token 数与实际完成 Prefill 的 token 数可能因缓存而不同。</td>
+</tr>
+<tr>
+<td>Goodput</td>
+<td>窗口，req/s</td>
+<td>同时满足所选每请求 SLO 的成功请求数 ÷ 同一窗口秒数。另报按全部发起请求计算的达标比例。</td>
+</tr>
+</tbody>
+</table>
+<p>vLLM 文档用 TTFT、TPOT 与 E2E 表示每请求条件，用 ITL 描述流式输出间隔。工具可能按响应事件而非逐 token 计时，比较前核对版本、API 和实际计算。<strong>「TTPT」暂保留为待核项目字段</strong>，需拿到指标文档或脚本，确认全名、公式、计时点、单位与样本，再并入对照表。<a href="https://docs.vllm.ai/en/latest/benchmarking/cli/">vLLM 指标定义</a> · <a href="https://docs.vllm.ai/en/stable/cli/bench/serve/">vLLM Goodput 参数</a> · <a href="https://arxiv.org/abs/2401.09670">DistServe 论文</a></p>
+<p>假设一条请求在 0 ms 发出，四个 token 在 80、110、150、180 ms 分别到达。它的 TTFT 为 80 ms，E2E 为 180 ms，ITL 三个样本为 30、40、30 ms，TPOT 为 <code>100/3 ≈ 33.33</code> ms/token。只有一个 token 的成功请求仍可进入 TTFT 和 E2E；在上述 TPOT 定义中应记录为无样本。启用 TPOT SLO 时要先约定这类请求的规则，例如仅在多 token 队列计算该联合指标，并把单 token 队列另列。核对实际工具对短输出的处理。</p>
+<p>p95 指按约定分位数算法，约 95% 的样本不高于该值。报告分位数计算方法和样本量，重复试验时保留各轮数值或合并原始样本。每请求 TPOT、每间隔 ITL、每 rank 设备任务均有自己的样本集合，各自计算分位数。若 ITL 事件包含多个 token，同时报告事件长度分布。</p>
+<h2 id="ch10-2-低时延与高吞吐分别怎样压测">2. 低时延与高吞吐分别怎样压测</h2>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>如何造负载</th>
+<th>首要关心</th>
+<th>结果应怎样表达</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>低时延 / 交互</td>
+<td>先跑低并发定位服务时间，再用代表性开环到达率和突发形状，使用真实长短混合。</td>
+<td>TTFT、TPOT/ITL、E2E 的尾部，错误率和 SLO。</td>
+<td>汇报固定负载下的 p50/p95/p99 及 Goodput，按长短输入、冷热缓存等维度排查尾部。</td>
+</tr>
+<tr>
+<td>高吞吐 / 容量</td>
+<td>扫描请求率或并发上限，由轻载到接近饱和，再加一档看超载；批量离线场景按其处理窗口跑。</td>
+<td>请求与输出 token 吞吐、队列增长、尾时延、SLO 下的最高稳定 Goodput。</td>
+<td>每档提供发起率、并发限制、完成率和延迟，用曲线标出容量和饱和区间。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>开环</strong>按设定时间序列发请求，服务变慢时外部到达率仍按计划推进。<strong>闭环</strong>按用户数保持在途请求，用户看到完成后再发下一条，服务变慢会自然压低发起率。闭环要报用户或并发数和思考时间；开环叠加客户端并发限制时，记录请求在客户端等待的规则、有无推迟或丢弃。MLPerf Datacenter 中 Server 和 Offline 也采用各自的场景规则，项目自定义负载应给出自己的参数和阈值。<a href="https://mlcommons.org/benchmarks/inference-datacenter/">MLPerf Inference Datacenter</a> · <a href="https://docs.vllm.ai/en/latest/benchmarking/cli/">vLLM 到达率与并发参数</a></p>
+<p><strong>负载记录模板</strong></p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>填写方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>请求与模型</td>
+<td>权重和 tokenizer 版本、输入/目标输出长度分布与实际输出长度、数据集摘要、seed、采样、EOS、流式协议。</td>
+</tr>
+<tr>
+<td>到达方式</td>
+<td>到达过程、发起率或闭环用户数、并发上限、客户端是否排队、请求超时。</td>
+</tr>
+<tr>
+<td>调度与缓存</td>
+<td>batch/token budget、KV 精度、冷/暖缓存、前缀命中率、图 bucket、PD 与推测解码等状态。</td>
+</tr>
+<tr>
+<td>资源</td>
+<td>模型精度/量化、并行度、worker 数、卡型号和拓扑、镜像和依赖版本。</td>
+</tr>
+<tr>
+<td>测量窗口</td>
+<td>预热、起止计时、是否含 drain、跨窗口请求、成功/失败/取消/超时计数。两个版本使用同一规则。</td>
+</tr>
+<tr>
+<td>SLO 与通过条件</td>
+<td>写明每请求阈值、尾部/错误率及质量门槛、长稳时间、每种业务流量的权重。</td>
+</tr>
+</tbody>
+</table>
+<p>例如 60 s 窗口有 900 条成功，其中 810 条同时满足 TTFT 与 TPOT 条件，成功请求吞吐是 15 req/s，Goodput 是 13.5 req/s。如果窗口共发出 950 条，且其余 50 条都已按规则判为失败或超时，全部发起请求口径的达标比例为 <code>810/950 ≈ 85.3%</code>。保存计数和纳入条件便于复算。</p>
+<h3 id="ch10-vllm-服务压测命令模板">vLLM 服务压测命令模板</h3>
+<p>下面针对已启动、支持 <code>/v1/completions</code> 的服务，用合成负载跑一个请求率档位。实际测试先用安装版 <code>--help</code> 核对参数，分别填基线和候选的服务地址，使用相同请求集、seed 与窗口规则。示例中的 SLO 数字用于演示。真实业务评估要另跑代表性输入、缓存和到达过程。<a href="https://docs.vllm.ai/en/stable/cli/bench/serve/">vLLM Bench Serve 命令参考</a> · <a href="https://github.com/sgl-project/sglang/blob/main/docs/docs/developer_guide/bench_serving.mdx">SGLang Bench Serving</a></p>
+<pre><code class="language-bash">: &quot;${SERVING_URL:?填服务基地址}&quot; &quot;${MODEL:?填客户端可识别的模型或 tokenizer 对应仓库}&quot; \
+  &quot;${SERVED_MODEL:?填服务端模型名}&quot; \
+  &quot;${RESULT_DIR:?填本轮唯一结果目录}&quot;
+mkdir -p &quot;$RESULT_DIR&quot;
+
+vllm bench serve --backend vllm \
+  --base-url &quot;$SERVING_URL&quot; --endpoint /v1/completions \
+  --model &quot;$MODEL&quot; --served-model-name &quot;$SERVED_MODEL&quot; \
+  --dataset-name random --random-input-len 1024 --random-output-len 128 \
+  --random-range-ratio 0 --num-prompts 500 --request-rate 8 --seed 0 \
+  --goodput ttft:300 tpot:50 --save-result --save-detailed --result-dir &quot;$RESULT_DIR&quot;
+</code></pre>
+<h2 id="ch10-3-训练性能与数值验收">3. 训练性能与数值验收</h2>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>定义与记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Step time</td>
+<td>以一次优化器更新对应的训练步计时，包含其 microbatch、梯度同步与更新。说明是否含数据准备、异步同步边界及 checkpoint，稳定步与保存步可分开。</td>
+</tr>
+<tr>
+<td>训练 tokens/s</td>
+<td>用本次训练窗口处理的 token 除以窗口时间。明确有效或实际处理口径，统计跨 DP 的有效数据，同行 TP/PP/CP 对同一 token 的协作不重复相加。</td>
+</tr>
+<tr>
+<td>MFU</td>
+<td>模型理论 FLOP/s ÷ 全部设备合计的对应峰值 FLOP/s。保留模型 FLOP 公式、有效 token/序列长度、精度和峰值出处，区分重计算和实际设备活动计数。</td>
+</tr>
+<tr>
+<td>显存峰值</td>
+<td>分清框架 allocated/reserved 和驱动可见使用量。保留各 rank 峰值与最坏 rank，记录图预留、参数与通信临时 buffer。</td>
+</tr>
+<tr>
+<td>扩展效率</td>
+<td>固定全局工作量做强扩展，可用 <code>T_base / T_new / (卡数_new/卡数_base)</code> 计算。固定每副本或每设备工作量做弱扩展，说明何谓持平，并独立记录全局 batch、并行布局和收敛配置。</td>
+</tr>
+<tr>
+<td>数值与稳定性</td>
+<td>同输入下比 loss、梯度与参数更新，随后验证多步趋势、溢出/异常、保存/恢复和长稳。记录失败步与首个异常 rank。</td>
+</tr>
+</tbody>
+</table>
+<p>训练汇报一起给出模型、数据、全局 batch、序列长度/packing、梯度累积、混合精度、并行度、设备规模、取样步和版本。MFU 是模型的估算指标。简单 dense 线性层可用前向与两项反向的乘加次数估算，长序列 Attention、MoE 的活跃专家和实际路由会改变总量。不同精度的峰值与 FLOP 计数方法要披露，才可比较 MFU。<a href="https://github.com/pytorch/torchtitan">TorchTitan 训练指标</a> · <a href="https://gitcode.com/cann/torchtitan-npu">TorchTitan-NPU 公开 MFU 口径</a> · <a href="https://github.com/Ascend/msprof-analyze/blob/master/docs/en/advanced_features/operator_mfu_instruct.md">昇腾 msprof-analyze 算子 MFU 分析</a></p>
+<h2 id="ch10-4-算子入网-ab-与收益归因">4. 算子入网 A/B 与收益归因</h2>
+<ol>
+<li><strong>唯一主变量是算子路径。</strong> 固定模型、输入、并行、设备、缓存与图设置。使用一致的预热、等价请求序列、测量和超时规则，记录实际切换比例。若部署改动会连带改变其他开关，明确列出并补独立实验。</li>
+<li><strong>先看目标是否达成。</strong> 比质量、错误率及稳定性，再看低时延或高吞吐目标。按请求阶段、输出长度和热点规格拆分，保留绝对值与变化率。重复运行时交错 A/B 有助观察资源波动。</li>
+<li><strong>沿关键路径解释差异。</strong> 看队列、Prefill/Decode 调度、图覆盖、传输、设备任务和消费等待。单个 Kernel 加速可能被并发重叠遮住，进一步检查批大小、通信争用、显存限制、排队与瓶颈迁移。</li>
+<li><strong>用 Amdahl 做一阶核对。</strong> 若受影响路径占原串行关键路径比例 <code>f</code>，该段加速 <code>s</code> 倍，且其他段保持成本，估算加速比 <code>1/(1−f+f/s)</code>。例如 <code>f=0.2</code>、<code>s=2</code>，约为 <code>1.111×</code>，相当于 10% 时间下降。排队和动态批处理中的吞吐或尾延迟要用实测曲线确认。<a href="https://www.cs.cmu.edu/~18742/papers/Amdahl1967.pdf">Amdahl 原论文</a> · <a href="06-算子出口标准与理论性能分析.html">第 06 章设备侧分析</a></li>
+</ol>
+<h3 id="ch10-入网-ab-结果表">入网 A/B 结果表</h3>
+<table>
+<thead>
+<tr>
+<th>场景及样本</th>
+<th>基线绝对值</th>
+<th>候选绝对值</th>
+<th>门槛 / 结论</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理质量、失败/超时、覆盖率</td>
+<td>填写</td>
+<td>填写</td>
+<td>质量与稳定性先过门槛</td>
+<td>结果、错误分类和调度日志</td>
+</tr>
+<tr>
+<td>低时延 p50/p95/p99，SLO Goodput</td>
+<td>填写</td>
+<td>填写</td>
+<td>标明档位、样本与误差窗口</td>
+<td>客户端原始数据与服务端 trace</td>
+</tr>
+<tr>
+<td>高吞吐与饱和档位</td>
+<td>填写</td>
+<td>填写</td>
+<td>标明达到 SLO 的最高稳定吞吐</td>
+<td>负载扫描曲线与统计窗口</td>
+</tr>
+<tr>
+<td>训练质量、step time、tokens/s、MFU、峰值</td>
+<td>填写</td>
+<td>填写</td>
+<td>标注 loss/梯度、恢复与运行步数</td>
+<td>训练日志、模型/环境摘要、profile</td>
+</tr>
+<tr>
+<td>热点算子绝对耗时与占比</td>
+<td>填写</td>
+<td>填写</td>
+<td>标注每 rank、规格与关键路径</td>
+<td>原始设备侧 CSV 及 trace</td>
+</tr>
+<tr>
+<td>回退与复现</td>
+<td>填写</td>
+<td>填写</td>
+<td>标明切换点、恢复后验证</td>
+<td>部署记录、镜像/包摘要和配置</td>
+</tr>
+</tbody>
+</table>
+<p>如有不达标项，写清其适用范围、影响和证据。下一章用两卡实例串起这些交付物。<a href="11-贯穿案例与附录.html">第 11 章《贯穿案例与附录》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="09-算子入网集成与部署.html"><span>算子入网集成与部署</span></a></div><div><span>下一章</span><a href="11-贯穿案例与附录.html"><span>贯穿案例与附录</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

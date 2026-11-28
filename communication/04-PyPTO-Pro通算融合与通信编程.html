@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>04 PyPTO-Pro 通算融合与通信编程 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html" aria-current="page"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch04" aria-labelledby="ch04-title">
+  <header class="chapter-header">
+    <span class="chapter-number">04</span>
+    <h1 id="ch04-title">PyPTO-Pro 通算融合与通信编程</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch04-1-pypto-pro-通算融合框架的架构">1. PyPTO-Pro 通算融合框架的架构</a></li><li><a href="#ch04-2-host-怎样建立通信窗口">2. Host 怎样建立通信窗口</a></li><li><a href="#ch04-3-device-怎样访问对端">3. Device 怎样访问对端</a></li><li><a href="#ch04-4-编译和运行时怎样把一次通信变成设备操作">4. 编译和运行时怎样把一次通信变成设备操作</a></li><li><a href="#ch04-5-从两卡交换到通算流水">5. 从两卡交换到通算流水</a></li><li><a href="#ch04-6-先验证哪一层">6. 先验证哪一层</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="index.html#contents">知识体系大纲</a> · <a href="03-PyPTO-Pro计算编程与框架实现.html">第 03 章《PyPTO-Pro 计算编程与框架实现》</a></p>
+<p>本章以 <strong>2026-11-26 核对的 GitCode CANN 官方仓库 <code>master</code> 提交 <code>26637644</code></strong> 为依据。接口名称、默认值和约束采用这个源码版本。用安装包开发时，应查该包对应的源码和 CANN/HCOMM 版本。示例面向 Ascend 950 的 PyPTO-Pro 设备侧通信。<a href="https://gitcode.com/cann/pypto/commit/26637644fa5c64e0f6eb2857ca78b6a2520f1419">PyPTO 官方主分支提交</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a></p>
+<h2 id="ch04-1-pypto-pro-通算融合框架的架构">1. PyPTO-Pro 通算融合框架的架构</h2>
+<h3 id="ch04-11-什么是控制面和数据面">1.1 什么是控制面和数据面</h3>
+<p><strong>控制面负责建立通信所需的资源。</strong> 以两卡交换为例，Host 先确定哪些 rank 参与、两端走哪条链路，再登记允许对端访问的内存、取得通道并准备窗口描述符。这里主要处理的是组员、地址、范围与通道等信息。在窗口和通信资源的有效期内，Kernel 可以用它们处理多个数据块。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_model.md">Ascend C 通信模型</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">PyPTO-Pro 窗口运行时</a></p>
+<p><strong>数据面负责使用资源执行操作。</strong> Kernel 运行时用已有的地址和通道读取或写入 Tensor，并按需执行归约、等待完成、发就绪信号。以“rank 0 把 A 的一块交给 rank 1”为例，登记 rank 1 接收区属于控制面，将 A 写入接收区和通知 rank 1 可以读取属于数据面。按职责划分，即使两种操作都涉及信号或元数据，也要看它是为建资源服务，还是为本轮数据交接服务。<a href="https://github.com/hicann/hcomm/blob/master/README.md">HCOMM 设计说明</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_model.md">Ascend C 通信模型</a></p>
+<h3 id="ch04-12-hcclhcomm-和-asc-comm-各做什么">1.2 HCCL、HCOMM 和 asc-comm 各做什么</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>定位</th>
+<th>在通算融合里的使用位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>HCCL</strong>（Huawei Collective Communication Library，华为集合通信库）</td>
+<td>对框架提供 AllGather、AllReduce、ReduceScatter 等集合通信以及 Send／Recv 等点对点操作，库内负责选择和执行通信算法。</td>
+<td>普通集合通信可以直接调用 HCCL。PyPTO-Pro 的自定义融合算子也可以借用 HCCL ProcessGroup 所对应的通信域，在 Kernel 内自行组织分块传输和计算。<a href="https://github.com/hicann/hccl/blob/master/README.md">HCCL 官方仓库</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a></td>
+</tr>
+<tr>
+<td><strong>HCOMM</strong>（Huawei Communication，华为通信基础库）</td>
+<td>为 HCCL 及通信算子提供公共能力。控制面管理通信域、拓扑、内存与通道，数据面提供通信、同步等基础操作。</td>
+<td>本版 Pro 的 Host 窗口运行时通过 HCCL／HCOMM 相关接口找到通信域、读拓扑、注册内存并获取两端通信资源。<a href="https://github.com/hicann/hcomm/blob/master/README.md">HCOMM 设计说明</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a></td>
+</tr>
+<tr>
+<td><strong>asc-comm</strong>（Ascend C 通信开源仓）</td>
+<td>提供昇腾 Kernel 的通信数据面实现，包括底层队列操作、<code>AscendC::Hcomm</code> 点对点入口和 <code>AscendC::Ain</code> 单边入口。</td>
+<td>PyPTO-Pro 的 URMA 数据面使用 asc-comm 的底层 <code>AscendC::HcommJetty</code>，这组设备头文件随 CANN 交付。原生 Ascend C 算子也可以选用 Hcomm 或 Ain 高层入口。<a href="https://github.com/hicann/asc-comm">asc-comm 官方仓库</a> · <a href="https://github.com/hicann/asc-comm/blob/72be55953dfd1f11a6d58c08087ffa90a146f9e7/src/aicore/legacy/jetty/hcomm_jetty.h">Jetty 设备接口</a> · <a href="https://github.com/hicann/asc-comm/blob/72be55953dfd1f11a6d58c08087ffa90a146f9e7/scripts/package/build_package.sh">头文件打包入口</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>PyPTO-Pro 是算子和底层通信能力之间的编程层。</strong> 算子决定结果怎么分、哪一块先传、Cube 何时开始算。Pro 的 <code>pypto_pro.language.distribute</code>（本文简称 <code>pld</code>）提供 Host 与 Device 接口。Host 通过 HCCL／HCOMM 建立窗口所需的资源。Device 调用由编译器降到 Pro 的设备侧实现，再按数据路径执行。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></p>
+<ul>
+<li><strong>URMA</strong> 以 <code>Channel.write_notify</code> 为例。生成代码调用 <code>pypto_distribute.h</code> 中的 <code>Channel::WriteNotify</code>。Pro 组装并写入请求描述符，再调用 <strong>asc-comm 的 <code>AscendC::HcommJetty</code></strong> 更新发送队列进度和敲门铃。这里用的是通过 <code>jetty/hcomm_jetty.h</code> 引入的底层接口。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/interface/pypto_pro/backend/backend_cce_ops.cpp">CCE 后端</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a> · <a href="https://github.com/hicann/asc-comm/blob/72be55953dfd1f11a6d58c08087ffa90a146f9e7/src/aicore/legacy/jetty/hcomm_jetty.h">asc-comm Jetty 设备接口</a></li>
+<li><strong>UB Memory</strong> 由 <code>pypto_distribute.h</code> 从窗口描述符解析对端映射地址，后续使用设备的 Load／Store 等访存操作。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_pattern_selection.md">Ascend C 通信方式分类</a></li>
+</ul>
+<p><img src="assets/pypto-pro-communication-architecture.svg" alt="PyPTO-Pro 通算融合框架架构。控制面通过 Pro Host API、HCCL 通信域和 HCOMM 准备资源。Device API 编译为 Pro 的设备实现，URMA 路径用 asc-comm Jetty 推进发送队列，UB Memory 路径按窗口里的映射地址访存。" decoding="async" /></p>
+<h3 id="ch04-13-两个-rank-的数据流">1.3 两个 rank 的数据流</h3>
+<p>设两个 rank 各有一块输入，各需要把本地输入送给对端、从对端收到同样大小的一块，再用两块数据做计算。写 Kernel 前，先把这个需求拆成三项。</p>
+<table>
+<thead>
+<tr>
+<th>要确定的事</th>
+<th>双向交换中的具体内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>数据在哪</strong></td>
+<td>rank 0 持有 <code>src0</code>，目标是 rank 1 的 <code>recv1</code>。rank 1 持有 <code>src1</code>，目标是 rank 0 的 <code>recv0</code>。每个 rank 用本地接收区读回对端数据。</td>
+</tr>
+<tr>
+<td><strong>谁推进传输</strong></td>
+<td>Host 用 HCCL 通信域建立窗口，准备端点和远端内存信息。设备侧 AIV 利用这些信息直接访问对端，或把搬运交给传输引擎。</td>
+</tr>
+<tr>
+<td><strong>谁在等什么</strong></td>
+<td>发送侧要知道源缓冲何时可被改写。接收侧要知道数据何时可读。后续由 AIC 消费时，AIV 还要在本卡建立数据就绪的依赖。下一轮写接收区前，要等本轮消费结束。</td>
+</tr>
+</tbody>
+</table>
+<p>接下来的 Host 侧样例为每个 rank 准备一块接收区和一个就绪信号。进入 Device 端后，同一份数据可以按两种方式访问。<strong>UB Memory</strong> 把对端的授权区域映射为可直接访问的地址。<strong>URMA</strong>（Unified Remote Memory Access，统一远端内存访问）把读写操作交给通信队列异步推进。两种方式的原理和完成条件见 <a href="#ch04-31-ub-memory-和-urma-的工作原理">§3.1</a>。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_pattern_selection.md">Ascend C 通信方式分类</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a></p>
+<h2 id="ch04-2-host-怎样建立通信窗口">2. Host 怎样建立通信窗口</h2>
+<h3 id="ch04-21-从-processgroup-到-window">2.1 从 ProcessGroup 到 Window</h3>
+<ol>
+<li><strong>准备设备和通信域。</strong> 每个进程绑定自己的 NPU，初始化包含目标 rank 的 HCCL ProcessGroup。需要确认链路时，Host 可调用 <code>pld.dump_topology(group)</code>，查看该 rank 可见的网络层、组内对端和链路协议。这里的 <code>layer</code> 对应<a href="02-Ascend950硬件与通算能力.html#ch02-35-通信库里的-netlayer">第 02 章的逻辑拓扑层</a>。源中的选层规则是 <code>create_window(..., layer=-1)</code> 取 rank graph 返回的最后一层，<code>dump_topology(..., layer=-1)</code> 打印各层。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a></li>
+<li><strong>准备会被远端访问的 Tensor。</strong> 载荷接收区、信号区、远端读取的输入都用连续 NPU Tensor 表示。组内各 rank 按一致的顺序登记对应 region，并为每个 region 选择 <code>Protocol.UB_MEM</code>、<code>Protocol.URMA</code> 或按位组合。算子要让双方对 region 的大小、布局、信号偏移和容量有一致约定。纯本地 URMA 写源是否注册，取决于它还需不需要被对端定位。上游双向写样例只登记了接收区和信号区，写的源 Tensor 是独立的本地 GM 参数。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></li>
+<li><strong>由全部组员创建同一个逻辑 Window。</strong> 该提交的入口是 <code>pld.create_window(group, name=..., memories=..., layer=...)</code>，调用返回时窗口已经连接。窗口名和注册顺序参与生成区域标识。框架就地登记传入 Tensor 的存储并持有引用，另外准备内部屏障区域、远端区域表和需要的 URMA 通道表。通信内存的虚拟地址可以各卡不同，Kernel 通过“本地注册区＋偏移＋对端”定位对方的对应区域。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a></li>
+<li><strong>启动和回收。</strong> 将 <code>pld.Window</code> 和本地 Tensor 交给 Kernel，运行时把 Window 对象转成设备描述符地址。使用该窗口的任务和通信结束后再调用 <code>win.close()</code>，随后按应用的生命周期回收通信组。窗口关闭会释放其描述符及所保留的 Tensor 引用，通信域持有的注册和通道资源由通信域管理。上游测试先同步设备，再关闭窗口和销毁通信组。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/runtime/jit.py">JIT 启动实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></li>
+</ol>
+<h3 id="ch04-22-最小两卡样例的-host-侧">2.2 最小两卡样例的 Host 侧</h3>
+<p>以下片段放在每个 rank 已绑定 NPU、HCCL 通信域已可用之后。两卡执行相同代码，各自拥有一个连续的 <code>src</code>、一个接收区 <code>recv</code> 和一个初始化为 0 的 64 位信号字。<code>src</code> 可用不同常量填充，以便检查有没有读到对端数据。两个 region 同时选择两种访问方式，便于在同一个教学规格中换用下一节的不同路径。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></p>
+<pre><code class="language-python">import torch
+import pypto_pro.language.distribute as pld
+
+# group 是已可用的双 rank HCCL ProcessGroup，当前进程已绑定 NPU。
+local_rank = group.rank()
+src = torch.full((64, 128), local_rank + 1, dtype=torch.float16, device=&quot;npu&quot;)
+recv = torch.empty_like(src)
+ready = torch.zeros(1, dtype=torch.int64, device=&quot;npu&quot;)
+
+access = pld.Protocol.UB_MEM | pld.Protocol.URMA
+window = pld.create_window(
+    group, name=&quot;pair_exchange&quot;, memories=[(recv, access), (ready, access)]
+)
+</code></pre>
+<p>这里每张卡发送 <strong>16 KiB</strong>。组内的 rank 0 应收全 2 的块，rank 1 应收全 1 的块，双方的 <code>ready[0]</code> 都应变为 1。设备端可按 §3 的信号约定实现，§5 再将单块扩展成可重复使用的接收槽。本片段只展示资源准备，完整测试入口可参考上游窗口用例。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></p>
+<h2 id="ch04-3-device-怎样访问对端">3. Device 怎样访问对端</h2>
+<h3 id="ch04-31-ub-memory-和-urma-的工作原理">3.1 UB Memory 和 URMA 的工作原理</h3>
+<p>这里的 <strong>UB</strong> 是设备间的 Unified Bus（灵衢总线）。本节用于放 Tile 或临时描述符的 <strong>片上 UB</strong> 指 Unified Buffer。两者在代码里都可能缩写为 UB。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 抽象硬件架构</a></p>
+<h4 id="ch04-ub-memory-是按地址访问远端内存">UB Memory 是按地址访问远端内存</h4>
+<p>建窗时，通信库为已注册的远端 GM 区域提供本端可用的映射地址。Kernel 用本地注册区的偏移找到对端对应位置，再对该地址发出 Load、Store 或支持的原子操作。本端 UB 控制器从地址解析目的节点和地址信息，对端的内存管理单元完成地址翻译和权限校验。以 rank 0 写 rank 1 为例，AIV 可以先把本端 GM 的一块载荷搬进本端片上 Buffer，再按映射地址把 Tile 写到 rank 1 的 GM。读的方向相反，由请求方把远端数据搬进自己的 Tile。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">昇腾 950 NPU 架构白皮书 §4.6.3</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 抽象硬件架构</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">Pro 窗口读写测试</a></p>
+<p>官方将 UB Memory 称为<strong>同步内存语义</strong>，意思是算子按普通访存方式发指令，读的结果通过本地搬运流水交给消费方。Kernel 中的搬运仍可能流水执行。依赖该 Load 的计算要等数据进本地 Tile，远端的消费者要在 Store 完成且写入可见后再读。比如上游窗口读写用例在各 rank 写后调用默认的 <code>pld.barrier</code>，先排空本地 MTE3 Store，再做组内交接。对端看到就绪的时刻由这类同步协议确定。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_pattern_selection.md">Ascend C 通信方式分类</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">Pro 窗口读写测试</a></p>
+<h4 id="ch04-urma-是向引擎提交异步请求">URMA 是向引擎提交异步请求</h4>
+<p>运行时为已注册的区域建立通道，供 Kernel 查到本端与对端相应的引擎地址。AIV 描述“读或写、从哪到哪、多少字节”，把请求放入发送队列并发布。通信引擎推进本端 GM 与对端 GM 之间的搬运。AIV 在本端可以继续做独立工作，在需要结果时按完成约定等待。Ascend 950 的 URMA 有 CTP、RTP 等传输方式，本章的 Pro 窗口源码为这里的队列型路径查询 <code>UBC_CTP</code> 链路。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">昇腾 950 NPU 架构白皮书 §4.6</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/communication_pattern_selection.md">Ascend C 通信方式分类</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a></p>
+<p><strong>异步</strong>指发布请求和确认其完成可以分开。以本端 <code>read</code> 为例，提交后等 <code>drain</code> 完成再读取本地目标区。以本端 <code>write</code> 为例，发送方按通道完成约定判断源缓冲何时可改写，接收方按写后通知判断目标区何时可读。提交后立即 <code>drain</code> 就是在调用处同步等待这次异步传输。对端消费完毕、发送方可覆盖对端接收槽，则需要再约定消费确认。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py#L725">窗口测试中的组合写与硬件通知</a></p>
+<h3 id="ch04-32-jettywqesqe-和-cqe">3.2 Jetty、WQE、SQE 和 CQE</h3>
+<p>以下以一次本端 URMA Write 为例。左侧 AIV 负责提交，中间通信引擎负责搬运。引擎完成后可生成本端完成记录。用带通知的写时，引擎还将就绪值写给对端。<a href="https://docs.openeuler.org/zh/docs/24.03_LTS_SP3/unifiedbus/unifiedbus/urma/URMA%20User%20Guide.ch.html">openEuler URMA 用户指南</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>解决什么问题</th>
+<th>在本章的用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Jetty</strong></td>
+<td>URMA 提交、接收事务的逻辑对象。发起侧用它管理发送队列，并关联完成资源。</td>
+<td>Pro 的 <code>Channel</code> 使用取得的 Jetty 资源。Channel 和通信域、rank、可访问内存关联，Jetty 提供底层队列和通知位置。</td>
+</tr>
+<tr>
+<td><strong>SQ</strong>（Send Queue，发送队列）</td>
+<td>保存等待引擎处理的请求描述符。</td>
+<td>投递之后由 Doorbell（门铃）把已发布的队列进度通知给引擎。</td>
+</tr>
+<tr>
+<td><strong>WQE</strong>（Work Queue Entry，工作队列项）</td>
+<td>描述一次工作，例如把本端 GM 的一段数据写到对端某个地址。</td>
+<td>包含操作、地址、长度等信息，带通知的写还包含信号地址和值。</td>
+</tr>
+<tr>
+<td><strong>SQE</strong>（Send Queue Entry，发送队列项）</td>
+<td>从发送队列的角度称呼请求条目。</td>
+<td>白皮书用 SQE 描述提交项。Pro 源码称组装硬件请求的过程为构造 SQE，同一份请求也会按操作语义称为 WQE。Pro 的发送队列按 WQEBB（队列基本块）计容量，一条请求可以占多个基本块。</td>
+</tr>
+<tr>
+<td><strong>CQ</strong>（Completion Queue，完成队列）</td>
+<td>保存由通信引擎报告的完成记录。</td>
+<td>本端软件可以读取或轮询相关完成资源。</td>
+</tr>
+<tr>
+<td><strong>CQE</strong>（Completion Queue Entry，完成队列项）</td>
+<td>记录已报告的完成和状态。</td>
+<td>本端 <code>drain</code> 用它推进完成处理。批量接口可以整批只报告一条 CQE。对端的就绪信号是写入对端内存的另一个结果。</td>
+</tr>
+</tbody>
+</table>
+<p><img src="assets/pypto-pro-urma-queue.svg" alt="URMA 队列模型。AIV 构造 WQE，编码为 SQ 中的 SQE，经门铃发布。通信引擎搬运本端和对端 GM 之间的数据，并在本端 CQ 产生 CQE。写带通知时另向对端信号字写入就绪值。" decoding="async" /></p>
+<h4 id="ch04-一条带通知的-wqe-怎样组装">一条带通知的 WQE 怎样组装</h4>
+<p>沿用 §2.2 的两卡规格。rank 0 持有 <code>src0[64,128]</code>，要将其中 <strong>16 KiB</strong> 的 FP16 数据写到 rank 1 的 <code>recv1</code>，落地后把 rank 1 的 <code>ready[0]</code> 写为 1。rank 0 的 AIV 用已经绑定 rank 1 的 <code>ch</code> 发起下面这条操作。此处的 <code>recv</code>、<code>ready</code> 是<strong>本端已注册的对应区域</strong>，<code>ch.remote_ptr</code> 根据通道和区域偏移找到 rank 1 上的地址。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></p>
+<pre><code class="language-python">ch.write_notify(ch.remote_ptr(recv), src, ch.remote_ptr(ready), 1)
+</code></pre>
+<p>前端将调用解析成 <code>channel.write_notify</code>。它要求本地源为连续布局的 GM Tensor，由 shape 各维乘积和 dtype 位宽算出传输长度 <code>num_bytes</code>，并检查信号指针指向 64 位整数。CCE 后端把本地源 Tensor 降成 GM 指针，与字节数、远端载荷地址、远端信号地址和信号值一起传给 AIV 上的 <code>Channel::WriteNotify</code>。<code>submit</code>、<code>timeout</code> 和 <code>option</code> 则生成设备调用的模板参数。对端目标区须能容纳这次传输，信号地址须满足接口要求的对齐。两项都由算子和建窗布局保证。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/ir/op/dist_ops.py#L785">前端参数转换</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/interface/pypto_pro/backend/backend_cce_ops.cpp#L2186">CCE 调用生成</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">分布式接口</a></p>
+<p>在设备侧，<code>Channel::WriteNotify</code> 调用 <code>BuildWriteSqe</code>，在本端 AIV 的 Unified Buffer 暂存区按下图组装 WQE。以下布局对应提交 <code>26637644</code> 的 Ascend 950 URMA Channel。每个 word 为 8 字节，每个 WQEBB 为 64 字节。<strong>带通知写是一条 WQE，占两个 WQEBB。</strong><a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L658">WQE 组装实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L348">WQE 头和通知描述符</a></p>
+<p><img src="assets/pypto-pro-urma-write-notify-wqe.svg" alt="Write with Notify 的 WQE 布局。首个 WQEBB 的前 48 字节是请求头，通知描述符跨过 64 字节边界。第二个 WQEBB 还包含源地址、长度和清零区。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>填入什么</th>
+<th>字段从哪里来</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>请求头</strong>（word 0–5，48 B）</td>
+<td>操作码 <code>WRITE_WITH_NOTIFY</code>、排序与完成标志、队列归属位（owner）、SGE 数量、传输路径和对端身份信息、远端载荷地址。</td>
+<td>操作码由调用决定。标志来自 <code>UrmaOption</code> 等配置，owner 根据 SQ 位置与环形队列深度计算。对端 EID（端点标识）、传输路径标识和访问 Token 来自 Channel 已取得的对端信息。远端载荷地址来自 <code>ch.remote_ptr(recv)</code>。</td>
+</tr>
+<tr>
+<td><strong>通知描述符</strong>（word 6–9，32 B）</td>
+<td>对端访问所需的凭据、对端信号地址、写入的 64 位值和保留字。</td>
+<td>地址是 <code>ch.remote_ptr(ready)</code> 解析到的对端信号位置，值是本例传入的 1。引擎在载荷落地后写这个值。</td>
+</tr>
+<tr>
+<td><strong>SGE</strong>（word 10–11，16 B）</td>
+<td>SGE（Scatter/Gather Entry）描述本端载荷所在的 GM 区间，包含长度与起始地址。</td>
+<td>长度是由 Tensor 类型推导出的 16,384 B，起始地址来自本端 <code>src</code>。硬件从这个区间取得要发送的数据。</td>
+</tr>
+<tr>
+<td><strong>尾部</strong>（word 12–15，32 B）</td>
+<td>清零。</td>
+<td>Pro 将占用的第二个 WQEBB 剩余区域清零。</td>
+</tr>
+</tbody>
+</table>
+<p>同一版本的普通 Tensor <code>ch.write</code> 用 <code>WRITE</code> 操作码，48 B 请求头后紧接 16 B SGE，占一个 WQEBB。带通知写增加了通知描述符，将 SGE 向后移并占用第二个 WQEBB。两种形式下，AIV 暂存区和 SQ 存放的是描述符，示例的 16 KiB 载荷驻留在本端 GM，由通信引擎读取并传输。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L658">WQE 组装实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></p>
+<h4 id="ch04-wqe-怎样进入-sq-并开始执行">WQE 怎样进入 SQ 并开始执行</h4>
+<ol>
+<li><strong>检查 SQ 和 CQ 的可用容量。</strong> <code>PostSqe</code> 调用 <code>ReserveOrWait</code>。单条通知写需要两个 SQ 基本块和一个预期 CQE。容量紧张时，普通 Channel 可以敲门铃发布先前已投递的请求，轮询 CQ 回收容量，再继续投递。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L476">WQE 投递实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L692">容量与完成处理</a></li>
+<li><strong>把描述符复制到设备 GM 中的环形 SQ。</strong> <code>CopySqeToSq</code> 按 SQ 写入位置拷贝两个基本块。如果跨到队尾，就分成队尾和队首两段拷贝。Pro 用 AIV 标量流水与 MTE3 的同步保证描述符写入完成，再调用 asc-comm 的 <code>HcommJetty::AdvanceSq</code> 更新队列头和预期完成数。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L476">WQE 投递实现</a> · <a href="https://github.com/hicann/asc-comm/blob/72be55953dfd1f11a6d58c08087ffa90a146f9e7/src/aicore/legacy/jetty/hcomm_jetty.h">asc-comm Jetty 设备接口</a></li>
+<li><strong>敲门铃发布。</strong> 默认 <code>submit=True</code>，设备端调用 <code>HcommJetty::RingDoorbell</code> 把队列进度通知给通信引擎。用 <code>submit=False</code> 时，这一条操作依然会复制描述符和推进 SQ，只省去本次主动敲门铃。可以稍后用 <code>ch.submit()</code> 发布这一批请求。采用 <code>BufferChannel</code> 时，追加阶段先在片上累积多个描述符，到批量提交时再写入 SQ，详见 §3.6。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L476">WQE 投递实现</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></li>
+<li><strong>硬件执行，软件回收。</strong> 引擎读取 WQE 指定的本端载荷，写入对端 GM，随后更新对端就绪信号。发送侧通过 <code>drain</code> 轮询本端 CQ，到达通道记录的预期 CQE 数后更新回收位置。接收侧等自己的就绪信号，再按本卡依赖消费载荷。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h#L692">容量与完成处理</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py#L725">窗口测试中的组合写与硬件通知</a></li>
+</ol>
+<p>排查时可分别数 <strong>SQ 基本块</strong>和<strong>CQE</strong>。例如普通 Channel 连续投递三条 <code>write_notify</code>，会推进 6 个 WQEBB，预期 3 条 CQE。若这三条通过同一个 <code>BufferChannel</code> 批次发布，仍占 6 个 WQEBB，由批尾请求报告一条 CQE。收到这条记录后可回收这一批占用的队列空间。接收端的信号则要按每个块的地址和值分别核对。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py#L855">上游延迟发布测试</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a></p>
+<h3 id="ch04-33-先分清两种地址">3.3 先分清两种地址</h3>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>怎样得到地址</th>
+<th>载荷怎样走</th>
+<th>该怎样判断完成</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UB Memory</strong></td>
+<td><code>pld.remote_ptr(win, tensor, peer)</code> 查对端映射地址。以同形状访问时可用 <code>pld.remote_tensor</code> 构造视图。</td>
+<td>AIV 可以在适用的注册区上用 <code>pl.load</code>、<code>pl.store</code> 或支持的原子操作访问对端。</td>
+<td>直接写后要先建立写完成与后续通知的顺序，例如用上游测试中的 <code>pld.barrier</code> 集体交接，或按显式信号协议发布。</td>
+</tr>
+<tr>
+<td><strong>URMA</strong></td>
+<td><code>pld.channel(...)</code> 取得发送通道，<code>ch.remote_ptr(tensor)</code> 查注册区对应的引擎地址。</td>
+<td>AIV 组织 WQE（请求项），URMA 引擎在本地与远端 GM 之间搬运。用 <code>ch.write</code>、<code>ch.read</code> 或 <code>ch.write_notify</code> 等方法访问。</td>
+<td><code>submit</code> 将暂存请求发布给引擎，<code>drain</code> 等通道完成。写入后可用 <code>write_notify</code> 在对端建立按块就绪信号。</td>
+</tr>
+</tbody>
+</table>
+<p>两种 <code>remote_ptr</code> 都以本地注册区的地址和偏移来找对端地址，返回值各有用途。UB Memory 的地址供直接访存。URMA 的地址用于 WQE 参数。双方都要检查整个访问范围和对端布局，尤其是 Tensor 子区间和按元素递增的指针偏移。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">设备侧实现</a></p>
+<h3 id="ch04-34-channel-怎样绑定对端">3.4 Channel 怎样绑定对端</h3>
+<ul>
+<li><strong>按对端使用队列。</strong> 当对端链路需要不同本地端点时，运行时按对端组织通道，Kernel 用 <code>pld.channel(win, ub_addr, peer=k)</code>。多个 AIV 操作同一个对端队列时，安排单一发起者，或按接口用 <code>lock/unlock</code> 保护涉及同一批请求的 post、submit 和 drain。</li>
+<li><strong>每 AIV 使用自己的队列。</strong> 当所选 URMA 链路共用本地端点时，运行时可建每 AIV 的队列，把通道表项分配给 AIV。使用 <code>pld.channel(win, ub_addr)</code>，该 AIV 实际连哪个对端由运行时的通道表决定。一次只处理一对且每 rank 只有一个对端时，通道指向这唯一对端。可按 <code>win.is_shared()</code> 选择与窗口匹配的 Kernel 入口，上游 <code>channel_shared_worker</code> 给出了这种判断。</li>
+<li><strong>预留片上空间。</strong> 该版本一个普通 Channel 至少需要 <code>CHANNEL_UB_BYTES = 256</code> 字节的 Unified Buffer scratch，起始地址按 64 字节对齐，与其他 Tile 或 Channel 的空间分开。通道声明放在 Kernel 对应执行域的直接赋值语句中。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></li>
+</ul>
+<h3 id="ch04-35-把提交完成就绪和消费分开">3.5 把提交、完成、就绪和消费分开</h3>
+<p>沿 §3.2 的队列模型，下面把从投递到消费的各个时刻对应到这个版本的接口。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">设备侧实现</a></p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>调用者能依赖的结果</th>
+<th>调用者还需安排什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ch.write(dst, src)</code></td>
+<td>默认发布异步写请求。本地 GM Tensor 形式要求连续且字节数是 32 的倍数，单次上限 256 MiB。另有单个标量写。</td>
+<td>在源缓冲被改写前确认传输完成。若再单独发布信号，先 <code>drain</code> 再发信号。</td>
+</tr>
+<tr>
+<td><code>ch.read(dst, src)</code></td>
+<td>从对端 URMA 地址拉取到本地 GM。Tensor 形式有同样的大小及对齐约束。</td>
+<td>源 rank 先提供“输入已准备”的约定。拉取方提交后用 <code>drain</code> 等结果，再读取本地目标区。</td>
+</tr>
+<tr>
+<td><code>ch.write_notify(dst, src, sig, val)</code></td>
+<td>载荷完成后由硬件写入对端信号。信号必须是对齐的 URMA 64 位整型地址，载荷源是 GM Tensor。</td>
+<td>接收方检查自己本地的信号字。上游样例通过 <code>pl.atomic_load</code> 轮询，带设备周期超时。信号编号还要和发送方、块号及轮次对应。</td>
+</tr>
+<tr>
+<td><code>submit=False</code> 与 <code>ch.submit()</code></td>
+<td>普通 Channel 的 <code>submit=False</code> 将请求投递进 SQ，延后主动发布。调用 <code>submit()</code> 会敲门铃。SQ/CQ 空间吃紧时，普通 Channel 也可能提前发布先前投递的请求。</td>
+<td>将显式 submit 作为算法中的发布步骤。若必须按批控制，按下一节的 <code>BufferChannel</code> 约束组织。</td>
+</tr>
+<tr>
+<td><code>ch.drain()</code></td>
+<td>轮询 CQ，等到通道记录的预期完成数。作用范围取决于通道模式。</td>
+<td>调用前发布已投递的请求。若请求还在等门铃，轮询会继续等待或达到配置的超时。调用者仍需安排对端通知、本卡核间交接和槽位复用。</td>
+</tr>
+<tr>
+<td><code>pld.barrier(win)</code></td>
+<td>各 rank 和参与的 AIV 到达软件屏障。默认处理本地 AIV 同步及 MTE3 store 排空。</td>
+<td>保持组员进入同一轮次。URMA 引擎请求由对应通道处理完成，先做所需的 submit 和 drain，再进屏障。</td>
+</tr>
+</tbody>
+</table>
+<p>双向样例用 <code>write_notify</code> 将本端 <code>src</code> 写入对端 <code>recv</code> 并写对端 <code>ready[0]=1</code>。每个 rank 从自己的 <code>ready[0]</code> 等对端传来的值，再读本地 <code>recv</code>。如果用普通 <code>ch.write</code> 实现相同语义，上游的组合样例先 <code>ch.drain()</code>，再用 UB Memory 的远端原子更新发布信号。本版 <code>pld</code> 的导出接口里有 <code>barrier</code>，信号轮询在上游用例中由设备侧原子读和超时循环实现。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py#L725">窗口测试中的组合写与硬件通知</a></p>
+<p>用单个发起 AIV 实现 §2.2 的两卡规格时，每张卡执行相同的 Device 步骤。以下是伪代码，通道构造和本地数据搬运按前两节所述的实际布局实现。</p>
+<pre><code class="language-text">打开与窗口模式匹配的 URMA Channel ch
+ch.write_notify(ch.remote_ptr(recv), src, ch.remote_ptr(ready), 1)
+循环用 pl.atomic_load 读取本地 ready[0]，达到 1 时退出，等待超时时报错
+从本地 recv 搬入对端的块，交给后续计算
+ch.drain()，确认本端发送完成后再允许改写 src
+</code></pre>
+<h3 id="ch04-36-批量请求和归约入口">3.6 批量请求和归约入口</h3>
+<p><code>pld.buffer_channel(ch, buf_addr, buf_bytes)</code> 给已打开的 Channel 配一块片上暂存区。append 先写暂存区，<code>bch.submit()</code> 再把一批 WQE 发布，批尾请求产生一条 CQE。该提交要求空间至少 128 字节且容量为 64 字节的倍数。通知写和原子操作可以消耗两个槽。需要按 WQE 数量预留空间。暂存区满会报错，有待提交批次时也要先 submit 再 drain。批次未提交期间，向同一 Channel 交叉追加普通请求会破坏队列约定。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">设备侧实现</a></p>
+<p><code>ch.write_reduce</code> 可把本地 GM 数据按 <code>SUM</code>、<code>MAX</code>、<code>MIN</code> 逐元素归约进对端区域。远端目标须提前初始化为正确的初值，消费者须等所有应计入的写完成。原子 <code>atomic_fetch_add</code> 和 <code>atomic_cas</code> 返回的是修改前的值，写入本地 <code>fetch</code>，按接口在 <code>drain</code> 后消费。支持的类型和对齐见声明与测试。独立请求的 <code>UrmaOption</code> 同时涉及请求执行顺序、CQE 上报顺序和 fence，初次实现可使用默认值；这些选项的作用范围仍是对应的通道和请求。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式接口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></p>
+<h2 id="ch04-4-编译和运行时怎样把一次通信变成设备操作">4. 编译和运行时怎样把一次通信变成设备操作</h2>
+<p>以 <code>ch.write_notify(...)</code> 为例，把第 03 章的编译链路直接应用到一个有内存副作用的操作。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>源码中的检查点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Python DSL → Pro IR</strong></td>
+<td><code>distribute.py</code> 声明方法，<code>ir/op/dist_ops.py</code> 解析 Channel 和参数，检查本地 GM 源、字节长度、信号指针、提交选项，构造 <code>channel.write_notify</code>。底层 IR 操作注册在 <code>framework/src/interface/ir/op/dist_ops.cpp</code>。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">DSL 声明</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/ir/op/dist_ops.py">前端 IR 构造</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/interface/ir/op/dist_ops.cpp">IR 注册</a></td>
+</tr>
+<tr>
+<td><strong>IR 变换与依赖</strong></td>
+<td>本地 Tile 的 mutex 插入 Pass 按 Tile 访问和 mutex 记录处理核内交接。通信的副作用还要沿窗口、队列、GM 区域和信号追踪。读生成 IR 时，检查算子表达的发布、等待和依赖是否保留；跨 rank 的 ready/ack 与本卡 AIV/AIC 交接由实现明确表达。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/interface/ir/transforms/insert_sync.cpp">同步 Pass</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/ir/op/dist_ops.py">前端 IR 构造</a></td>
+</tr>
+<tr>
+<td><strong>CCE CodeGen → Pro 设备实现 → asc-comm Jetty</strong></td>
+<td>后端检查 Vector 目标，并生成 <code>Channel::WriteNotify</code> 调用。Pro 在 <code>3510</code> 上组织和写入请求，使用 asc-comm 的 <code>HcommJetty::AdvanceSq</code>、<code>RingDoorbell</code> 推进发送队列。Pro 的 <code>drain</code> 处理本端完成记录。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/interface/pypto_pro/backend/backend_cce_ops.cpp">CCE 后端</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/include/pypto_distribute.h">Pro 设备侧实现</a> · <a href="https://github.com/hicann/asc-comm/blob/72be55953dfd1f11a6d58c08087ffa90a146f9e7/src/aicore/legacy/jetty/hcomm_jetty.h">asc-comm Jetty 设备接口</a></td>
+</tr>
+<tr>
+<td><strong>Host 运行时 → 设备描述符</strong></td>
+<td><code>window_context.cpp</code> 从 HCCL 通信域查询层和链路，取得 <code>UB_MEM</code> 地址映射与 <code>UBC_CTP</code> 通道，将组内 rank、region 表和通道表写到 Device。JIT 启动把描述符地址作为 Kernel ABI 参数下发。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/framework/src/machine/runtime/distributed/window_context.cpp">窗口运行时</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/runtime/jit.py">JIT 启动实现</a></td>
+</tr>
+</tbody>
+</table>
+<p>读编译产物时可由一个失败块倒查。例如对端的 <code>ready</code> 超时，先确认生成代码有没有正确的 Channel、偏移和发布选项，再查窗口中的 peer 与 region。若 ready 值正确而数据偶发错误，检查信号是不是当前代次、载荷写完成与通知是否匹配、AIC 读取前的核间依赖，以及缓冲槽有没有被下一轮提前覆盖。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/ut/pypto_pro/codegen/test_cce_dist_ops.py">分布式 CodeGen 测试</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></p>
+<h2 id="ch04-5-从两卡交换到通算流水">5. 从两卡交换到通算流水</h2>
+<h3 id="ch04-51-allgather--matmul-按块推进">5.1 AllGather + MatMul 按块推进</h3>
+<p>两卡各有 <code>A_r[256,384]</code> 的行分片，以及 <code>B_r[384,128]</code> 的列分片，输入为 FP16。全局 A 按 rank 顺序拼成 <code>A[512,384]</code>。rank <code>r</code> 的输出 <code>C_r=A×B_r</code>，形状为 <code>[512,128]</code>。本地行块可以直接计算，远端行块需要从对端取。每个 rank 既发送自己的 A 分片，又接收对端的 A 分片，B 保留在各 rank 上。输出写的位置由<strong>原始行分片的 rank 和块号</strong>决定。在两卡且每块只传给另一卡时，每个 rank 总共发送和接收各 192 KiB 的 A 数据。</p>
+<p>每个 A 分片沿行切为 4 个连续的 <code>[64,384]</code> 块，每块 48 KiB。每个 rank 的接收侧预留两个 48 KiB 槽。下面只画 rank 0 到 rank 1 的一个方向，回程执行同样的协议。实际推进依赖见图中的虚线，图中横轴只表示顺序和可重叠关系。</p>
+<p><img src="assets/pypto-pro-allgather-matmul-slots.svg" alt="两卡 AllGather + MatMul 双缓冲时序。rank 0 把块 0 写入槽 0、把块 1 写入槽 1。收到块 0 就绪后，rank 1 AIC 消费槽 0。消费完成回传确认后，rank 0 才把块 2 写进槽 0。rank 1 可提前计算本地行块。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>发送侧</th>
+<th>接收与计算侧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>启动</strong></td>
+<td>取第一个本地 A 块。槽 0、1 按双方约定初始可用。</td>
+<td>AIC 可先算自己 A 分片的输出。AIV 准备检查对端块的 <code>ready</code>。</td>
+</tr>
+<tr>
+<td><strong>稳态</strong></td>
+<td>第 <code>i</code> 块写入对端 <code>slot=i % 2</code>，数据落地后写带代次的 <code>ready</code>。两槽都在用时等对应的消费确认。</td>
+<td>AIV 看到该槽本轮的 <code>ready</code> 后做本卡核间交接。AIC 搬入并沿 K 轴累加，写到全局行号对应的输出块。</td>
+</tr>
+<tr>
+<td><strong>复用</strong></td>
+<td>收到块 <code>i</code> 的 <code>ack</code>，才能用同一槽发送块 <code>i+2</code>。</td>
+<td>在 AIC 完成对该接收槽的最后一次读取后回传 <code>ack</code>。每个槽记录代次，供下一次使用时判断。</td>
+</tr>
+<tr>
+<td><strong>结束</strong></td>
+<td>确认最后的写请求已完成，处理有效的信号与队列资源。</td>
+<td>等剩余输出完成及双方退出约定，再允许 Host 回收窗口和缓冲。</td>
+</tr>
+</tbody>
+</table>
+<p><code>ready</code> 说明数据可以读，<code>ack</code> 说明该槽可以覆盖。比如单次调用中以 <code>i+1</code> 作为块的代次，槽 0 第一次就绪和确认的值都是 1，第二次写入的是块 2，就绪值是 3。跨次调用复用信号时，可以在上一轮完全结束后重新初始化，或使用连续增长的编号。初版可以按“收到 → 算完 → 回传 ack”实现，再根据实际读依赖把 ack 提前到最后一次 GM 读取完成的位置。一个槽如果同时供多个 Cube 任务读取，要在所有读取完成后确认。双向流水需要同时推进发送、接收与确认，避免双方占满各自的队列后一起停在 ack 等待上。</p>
+<p>上面的流程是 PyPTO-Pro <code>pld</code> 教学设计。上游窗口测试里的 <code>all_gather_signals_kernel</code> 可以帮助核对多 rank 的输入分片和就绪偏移；上游 <code>test_allgather_matmul.py</code> 展示同一算子语义在 PyPTO Tensor 模式中的写法，可对照结果分布和 golden。两者各自提供一部分参考，图中的双槽协议需要按目标实现验证。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO Tensor AllGatherMatMul 测试</a></p>
+<h3 id="ch04-52-matmul--reducescatter-的依赖反过来">5.2 MatMul + ReduceScatter 的依赖反过来</h3>
+<p>假设沿 K 分片。每个 rank 先在本地算出相同输出形状的部分积 <code>P_r=A_r×B_r</code>，再按输出行范围切为 <code>P_r[0]</code> 和 <code>P_r[1]</code>。rank 0 留 <code>P_0[0]</code>，发送 <code>P_0[1]</code>，接收 <code>P_1[0]</code> 并得到 <code>P_0[0]+P_1[0]</code>。rank 1 留 <code>P_1[1]</code>，发送 <code>P_1[0]</code>，接收 <code>P_0[1]</code> 并得到 <code>P_1[1]+P_0[1]</code>。</p>
+<p>这里先由 Cube 生产部分积，再通知通信侧可读。目标 rank 可以先收进临时区再加，也可在路径和 dtype 满足条件时用 <code>write_reduce</code> 归约进已初始化的目标区。两种做法都要确认本地贡献与远端贡献都已计入，才交给下游。比较串行与融合时，重点看先算出的块能否在后续块计算期间开始发送和归约，以及结果按约定的 rank 归属写回。用 FP32 还是低精度做跨 rank 归约，也要与精度口径一起设计。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/pypto_pro/language/distribute.py">Pro 分布式归约声明</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">上游窗口归约测试</a></p>
+<h2 id="ch04-6-先验证哪一层">6. 先验证哪一层</h2>
+<table>
+<thead>
+<tr>
+<th>要确认的事情</th>
+<th>对应证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>窗口和 rank 映射正确</td>
+<td>用通信域拓扑和窗口打印确认组内 rank、选择的 layer、访问协议及对端。换子组再核对全局 rank 与组内 rank 的换算。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_topology.py">拓扑测试</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></td>
+</tr>
+<tr>
+<td>DSL 降到了正确的设备调用</td>
+<td>检查前端的参数类型与 IR，核对生成的 Device 调用、参数和顺序。用 CodeGen golden 看编译结果。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/ut/pypto_pro/codegen/test_cce_dist_ops.py">分布式 CodeGen 测试</a></td>
+</tr>
+<tr>
+<td>数据和信号符合语义</td>
+<td>两卡输入使用不同已知值，逐个检查接收区内容、信号轮次。再覆盖重复执行、异步发布、双槽复用、延迟消费者和端点选择。上游窗口用例可作为实现参考，其中一些设备用例在默认 pytest 收集路径标记为 skip。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">窗口测试源码</a></td>
+</tr>
+<tr>
+<td>完整算子和流水符合预期</td>
+<td>先按各 rank 的局部输出核对 PyTorch 参考值，再用设备侧时间线确认通信和独立计算确有重叠，记录输入规格、卡组、链路和执行版本。设备侧 profile 和算子验收见<a href="05-算子开发构建与调测.html">第 05 章</a>与<a href="06-算子出口标准与理论性能分析.html">第 06 章</a>。</td>
+</tr>
+</tbody>
+</table>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="03-PyPTO-Pro计算编程与框架实现.html"><span>PyPTO-Pro 计算编程与框架实现</span></a></div><div><span>下一章</span><a href="05-算子开发构建与调测.html"><span>算子开发、构建与调测</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

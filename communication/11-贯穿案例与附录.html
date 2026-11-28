@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>11 贯穿案例与附录 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html" aria-current="page"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch11" aria-labelledby="ch11-title">
+  <header class="chapter-header">
+    <span class="chapter-number">11</span>
+    <h1 id="ch11-title">贯穿案例与附录</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch11-1-两卡-allgather--matmul">1. 两卡 AllGather + MatMul</a></li><li><a href="#ch11-2-扩展案例matmul--reducescatter-与-allreduce">2. 扩展案例：MatMul + ReduceScatter 与 AllReduce</a></li><li><a href="#ch11-3-扩展案例moe-dispatchgrouped-matmul-和-combine">3. 扩展案例：MoE Dispatch、Grouped MatMul 和 Combine</a></li><li><a href="#ch11-4-术语速查">4. 术语速查</a></li><li><a href="#ch11-5-公开资料与版本能力记录">5. 公开资料与版本能力记录</a></li><li><a href="#ch11-6-可复用评审模板">6. 可复用评审模板</a></li></ul>
+  </details>
+  <div class="prose"><p><a href="index.html#contents">返回知识体系大纲</a> · <a href="10-整网测评与入网验收.html">上一章《整网测评与入网验收》</a></p>
+<p>本章从两卡 AllGather + MatMul 的张量归属开始，把参考计算、设备流水、算子交付和整网 A/B 连起来。后面用归约和 MoE 的两个小例子，练习从<strong>输出归属和生产/消费关系</strong>选通信语义。</p>
+<h2 id="ch11-1-两卡-allgather--matmul">1. 两卡 AllGather + MatMul</h2>
+<p>下面是第 04–06 章持续使用的教学规格。假设 rank 顺序为 <code>[0,1]</code>，rank <code>r</code> 持有输入的局部行 <code>A_r[256,384]</code> 和权重的局部列 <code>B_r[384,128]</code>。A、B 都是连续 ND 的 FP16，参考以 FP32 做累加并保留 FP32 输出。实际产品接口若返回其他精度、对齐布局或顺序，应按该接口重新确定参考结果。<a href="04-PyPTO-Pro通算融合与通信编程.html#ch04-51-allgather--matmul-按块推进">第 04 章按块流水</a> · <a href="05-算子开发构建与调测.html">第 05 章规格与调测</a></p>
+<p><img src="assets/two-rank-allgather-matmul.svg" alt="两卡 AllGather + MatMul 的分片、通信与输出归属。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>rank 0</th>
+<th>rank 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本端已有</td>
+<td><code>A_0[256,384]</code>、权重列 <code>B_0[384,128]</code>。</td>
+<td><code>A_1[256,384]</code>、权重列 <code>B_1[384,128]</code>。</td>
+</tr>
+<tr>
+<td>发给对端、从对端获取</td>
+<td>发 <code>A_0</code>，收 <code>A_1</code>。</td>
+<td>发 <code>A_1</code>，收 <code>A_0</code>。</td>
+</tr>
+<tr>
+<td>做什么计算</td>
+<td>用每块 A 乘本端 <code>B_0</code>。</td>
+<td>用每块 A 乘本端 <code>B_1</code>。</td>
+</tr>
+<tr>
+<td>最终交给谁</td>
+<td><code>C_0[512,128]</code>，全输入行、本端输出列。</td>
+<td><code>C_1[512,128]</code>，全输入行、本端输出列。</td>
+</tr>
+</tbody>
+</table>
+<p>数学参考是 <code>C_r = ConcatRows(A_0,A_1) @ B_r</code>。两张卡输出的行顺序都相同，每张卡可以先算本地输入行。对于发自 rank <code>sender</code> 的第 <code>j</code> 块（<code>0 &lt;= j &lt; 4</code>），应从输出行偏移 <code>256 × sender + 64 × j</code> 写入。不能按接收顺序写结果。</p>
+<h3 id="ch11-在-cpu-上验证布局形状和通信量">在 CPU 上验证布局、形状和通信量</h3>
+<p>示例使用 PyTorch CPU，以小整数填充 FP16 输入后转换为 FP32 计算。小整数让分块和整张累加的预期易于复核。真实低精度验收还应加入随机、特殊值和边缘形状，并使用第 06 章商定的精度口径。</p>
+<pre><code class="language-python">import torch
+
+m_local, k, n_local, chunk_rows = 256, 384, 128, 64
+m_global = 2 * m_local
+a = [
+    ((torch.arange(m_local * k).reshape(m_local, k) + 3 * rank) % 7 - 3)
+    .to(torch.float16)
+    for rank in range(2)
+]
+b = [
+    ((torch.arange(k * n_local).reshape(k, n_local) + 2 * rank) % 5 - 2)
+    .to(torch.float16)
+    for rank in range(2)
+]
+a_global = torch.cat(a, dim=0).float()
+
+for rank, weight in enumerate(b):
+    reference = a_global @ weight.float()
+    result = torch.empty((m_global, n_local), dtype=torch.float32)
+    for sender in (rank, 1 - rank):  # 模拟先消费本地，再消费远端
+        for start in range(0, m_local, chunk_rows):
+            offset = sender * m_local + start
+            tile = a[sender][start:start + chunk_rows].float()
+            result[offset:offset + chunk_rows] = tile @ weight.float()
+    torch.testing.assert_close(result, reference, rtol=0, atol=0)
+
+bytes_per_shard = a[0].numel() * a[0].element_size()
+bytes_per_chunk = chunk_rows * k * a[0].element_size()
+assert (bytes_per_shard, bytes_per_chunk) == (192 * 1024, 48 * 1024)
+print(&quot;两 rank 的分块写回与参考计算一致&quot;)
+</code></pre>
+<h3 id="ch11-到设备侧后验证哪条推进链">到设备侧后验证哪条推进链</h3>
+<p>每 rank 发送和接收各 <code>256 × 384 × 2 = 192 KiB</code>。每块 <code>64 × 384 × 2 = 48 KiB</code>，两个接收槽为 96 KiB，另计对齐、状态和其他临时区。图中的分段是逻辑依赖示意。设备实现要为每个槽确认四个事件。</p>
+<ol>
+<li>发端通过约定确认目标槽可写，并传输该块。若源数据还可能被改写或复用，也要核对本端完成条件。</li>
+<li>收端确认对应轮次的数据可读，再让计算任务消费。信号与数据的可见性按实际通信 API 管理。</li>
+<li>计算将结果写到由 <code>sender</code> 和块号决定的输出区，读槽结束后才声明该槽可复用。</li>
+<li>下一轮复用用新的序号或等效协议匹配通知，覆盖末块、重复运行、两向通信及异常退出。<a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章数据面与双槽设计</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/README.md">Ascend C 两卡样例</a></li>
+</ol>
+<p><img src="assets/allgather-matmul-overlap.svg" alt="AllGather + MatMul 串行参考与分段流水示意。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>输入与执行入口</th>
+<th>应交付的证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>选题和规格</td>
+<td>从模型取候选线性层，确认输入按 token 分片、权重按输出列分片，确定基线。</td>
+<td>各 rank 的 shape、dtype、组顺序与下游布局，真实规格频率。</td>
+</tr>
+<tr>
+<td>建参考与确认设计</td>
+<td>用上面的 CPU 示例验证本地/远端行写回，再在选定通信后端上设计就绪、消费与回收协议。</td>
+<td>小算例、验收误差口径、分片表和缓冲时序。</td>
+</tr>
+<tr>
+<td>验证设备入口</td>
+<td>PyPTO 官方 ST 可用于阅读两卡 JIT 路径与参考。算子包接入参照第 05 章的 PyPTO-Gym 离线构建和 aclnn 桥接。实际交付采用本算子的构建入口与注册名。</td>
+<td>设备功能、多个 shape、精度与异常覆盖，实际交付入口的实测记录。</td>
+</tr>
+<tr>
+<td>单算子验收</td>
+<td>比对相同布局的串行参考和候选。用 msProf 采集设备任务，查通信等待、重叠、临时量和各 rank 性能。</td>
+<td>第 06 章的结果表、原始 trace 与 CSV，可复算绝对值和变化率。</td>
+</tr>
+<tr>
+<td>入网 A/B</td>
+<td>确认下游可直接消费局部列，覆盖真实并行、eager/Graph 及边界规格。固定负载启停候选。</td>
+<td>路径命中比例、整网质量、低时延/吞吐或训练指标，组级回退记录。</td>
+</tr>
+</tbody>
+</table>
+<p>表中的步骤是验证路径。硬件能力、性能与验收应由目标环境的实际结果填写。JIT ST 和公开算子包样例提供了入口参照，可用于核对具体接口和制品。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO 两卡 AllGatherMatMul ST</a> · <a href="https://github.com/hicann/ops-transformer/blob/master/mc2/all_gather_matmul/README.md">CANN AllGatherMatmul</a> · <a href="10-整网测评与入网验收.html#ch10-4-算子入网-ab-与收益归因">第 10 章整网 A/B</a></p>
+<h2 id="ch11-2-扩展案例matmul--reducescatter-与-allreduce">2. 扩展案例：MatMul + ReduceScatter 与 AllReduce</h2>
+<p>现在将权重和激活沿 GEMM 的 <code>K</code> 维切分。rank 0 持有 <code>X[:,K0]</code> 与 <code>W[K0,:]</code>，rank 1 持有 <code>X[:,K1]</code> 与 <code>W[K1,:]</code>。两边都先做本地 MatMul，分别得到形状相同的部分和 <code>P_0</code>、<code>P_1</code>。完整结果由 <code>Y=P_0+P_1</code> 得到。以下四个数各代表一个输出位置，假定沿 token 维切成左右两段。</p>
+<table>
+<thead>
+<tr>
+<th>归约选择</th>
+<th>本端需交换什么</th>
+<th>rank 0 结果</th>
+<th>rank 1 结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ReduceScatter (sum)</td>
+<td><code>P_0=[1,2,3,4]</code> 发右段、收左段 <code>[10,20]</code>。<code>P_1=[10,20,30,40]</code> 发左段、收右段 <code>[3,4]</code>。这是两卡的数据依赖，实际库仍可按自己的算法通信。</td>
+<td><code>[11,22]</code></td>
+<td><code>[33,44]</code></td>
+</tr>
+<tr>
+<td>AllReduce (sum)</td>
+<td>两边都要处理所有输出位置的部分和，得到全量归约结果。</td>
+<td><code>[11,22,33,44]</code></td>
+<td><code>[11,22,33,44]</code></td>
+</tr>
+</tbody>
+</table>
+<p>如果后继只消费本端 token 分片，ReduceScatter 的输出可直接衔接。若后继要求完整副本，需安排 AllReduce 或引入额外的数据布局转换。可融合时，各 rank 分段生产部分和，归约每段并推进下游可以消费的范围。验收时分别对齐 MatMul 累加 dtype、通信归约 dtype、最终 cast 和输出分片。浮点归约顺序可造成误差差异，使用约定容差和精度参考。<a href="https://github.com/hicann/ops-transformer/blob/master/mc2/matmul_reduce_scatter/README.md">CANN MatmulReduceScatter</a> · <a href="https://docs.pytorch.org/docs/stable/distributed.html">PyTorch 集合通信语义</a></p>
+<h2 id="ch11-3-扩展案例moe-dispatchgrouped-matmul-和-combine">3. 扩展案例：MoE Dispatch、Grouped MatMul 和 Combine</h2>
+<p>两卡分别托管专家 E0、E1。rank 0 有输入 token <code>x0</code>，rank 1 有 <code>x1</code>。作示例，Router 选择 <code>x0 → E0(0.25), E1(0.75)</code>，<code>x1 → E1(1.0)</code>。实际路由策略可为固定 top-k，这里只展示不同接收量下的逻辑。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>rank 0 / E0</th>
+<th>rank 1 / E1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dispatch</td>
+<td>保存自己的一份 <code>x0</code>，向 E1 发另一份并记录原 token 索引。</td>
+<td>接受 <code>x0</code> 并保留 <code>x1</code>，记录各自来源。</td>
+</tr>
+<tr>
+<td>专家计算</td>
+<td>对 1 行算 <code>E0(x0)</code>。</td>
+<td>对 2 行算 <code>E1(x0)</code>、<code>E1(x1)</code>。更大规模可对不同专家的 GEMM 分组提交。</td>
+</tr>
+<tr>
+<td>Combine</td>
+<td>收回 <code>E1(x0)</code>，以 <code>0.25×E0(x0)+0.75×E1(x0)</code> 写回原 token。</td>
+<td>返回 <code>E1(x0)</code>，本地结果 <code>E1(x1)</code> 留在原位置。</td>
+</tr>
+</tbody>
+</table>
+<p>开发时将载荷与路由元数据一起设计。先确认每个 peer 的计数、接收偏移、专家索引、原 token 索引与权重存放在哪一侧。从真实路由记录中提取每专家和每 peer 的分布，覆盖零 token、偏斜、容量边界、重复调度和变长输出。对于块式消费，明确收到多少 token、何时宣告 READY、专家何时释放输入槽、Combine 何时可以回收输出槽。若只统计 token 载荷，要另报路由元数据、量化 scale 与必要的 padding 成本。FFN-to-Attention 是另一种边界，公开实现可用于阅读 FFN 侧完成后怎样向 Attention 侧分发结果以及传递相应的状态。<a href="https://arxiv.org/abs/2412.19437">DeepSeek-V3 技术报告</a> · <a href="https://github.com/deepseek-ai/DeepEP-Ascend">DeepEP-Ascend 官方仓库</a> · <a href="https://github.com/hicann/ops-transformer/blob/master/mc2/ffn_to_attention/README.md">CANN FFN-to-Attention</a></p>
+<h2 id="ch11-4-术语速查">4. 术语速查</h2>
+<table>
+<thead>
+<tr>
+<th>词条</th>
+<th>查阅时的核心问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rank / Process Group / Device</td>
+<td>逻辑编号处于哪个通信域？与进程、可见设备和物理卡如何映射？<a href="01-通算融合基础.html">第 01 章</a></td>
+</tr>
+<tr>
+<td>Tile / Chunk</td>
+<td>计算或搬运的块和传输的块如何划分？哪个事件说明一个块可以消费？<a href="03-PyPTO-Pro计算编程与框架实现.html">第 03 章</a> · <a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章</a></td>
+</tr>
+<tr>
+<td>Collective / MC2 / HiXi</td>
+<td>集合语义、算法内部与计算的重叠、单边设备通信接口各解决哪一层的需求？<a href="01-通算融合基础.html">第 01 章</a></td>
+</tr>
+<tr>
+<td>Control Plane / Data Plane</td>
+<td>谁创建组、窗口与通道？谁在设备侧提交和推进数据传输？<a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章</a></td>
+</tr>
+<tr>
+<td>HCCL / HCOMM / Ascend-C Communication</td>
+<td>集合通信能力、通信组件和设备侧通信编程接口分别从哪查？<a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章</a></td>
+</tr>
+<tr>
+<td>UB / UBMEM / URMA / WQE / CQE</td>
+<td>UB 此处是片上存储还是互联？传输走哪个机制？提交和完成怎样确认？<a href="02-Ascend950硬件与通算能力.html">第 02 章</a> · <a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章</a></td>
+</tr>
+<tr>
+<td>Prefill / Decode / KV Cache</td>
+<td>请求位于哪个阶段，哪些 KV 已缓存，下一个计算步要读写哪些块？<a href="07-大模型训练与推理基础.html">第 07 章</a></td>
+</tr>
+<tr>
+<td>TP / EP / DP / PP / SP / CP</td>
+<td>并行切的是张量、专家、样本、层还是序列？每 rank 负责哪些数据？<a href="07-大模型训练与推理基础.html">第 07 章</a></td>
+</tr>
+<tr>
+<td>TTFT / TPOT / ITL / Goodput / MFU</td>
+<td>哪个时钟计时？分子、分母、采样窗口和 SLO 是什么？<a href="10-整网测评与入网验收.html">第 10 章</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch11-5-公开资料与版本能力记录">5. 公开资料与版本能力记录</h2>
+<table>
+<thead>
+<tr>
+<th>主题</th>
+<th>当前文档依据</th>
+<th>使用时的核对项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyPTO-Pro 与通信实现</td>
+<td>第 03 章按各源码链接所列快照解读计算侧。第 04–05 章的 PyPTO 通信分析与示例入口以 <code>26637644</code> 为据。<a href="https://pypto.gitcode.com/">官方文档</a> · <a href="https://gitcode.com/cann/pypto/commit/26637644fa5c64e0f6eb2857ca78b6a2520f1419">通信侧快照</a></td>
+<td>CANN 安装版与源码、Ascend 型号、目标通信路径、JIT/离线运行。</td>
+</tr>
+<tr>
+<td>PyPTO-Gym 与部署</td>
+<td>第 05 章以 <code>39bda741</code> 的构建与示例为据。<a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/build_ci.py">构建入口</a></td>
+<td>算子名称、目标 SoC、构建参数、桥接、制品摘要和部署证据。</td>
+</tr>
+<tr>
+<td>CANN / Ascend 950 / 通信</td>
+<td>硬件和接口细节见第 02、04 章。<a href="https://www.hiascend.com/productbulletins/detail/830">昇腾发布公告</a> · <a href="https://github.com/hicann/asc-comm">asc-comm</a> · <a href="https://gitcode.com/cann/hcomm">HCOMM</a></td>
+<td>产品、驱动固件、CANN/通信组件版本、实际拓扑、通信域与硬件部署。</td>
+</tr>
+<tr>
+<td>vLLM / SGLang</td>
+<td>第 08 章使用公开文档和维护方仓库，核对日期 2026-11-27。<a href="https://docs.vllm.ai/projects/ascend/en/latest/user_guide/release_notes.html">vLLM Ascend 发布说明</a> · <a href="https://github.com/sgl-project/sglang/blob/main/docs/docs/hardware-platforms/ascend-npus/reference/support_features.mdx">SGLang Ascend 特性</a></td>
+<td>上游及适配提交、设备、模型、量化、图模式与 benchmark 脚本。</td>
+</tr>
+<tr>
+<td>TorchTitan / TorchTitan-NPU</td>
+<td>第 08 章区分上游与适配能力，核对日期 2026-11-27。<a href="https://github.com/pytorch/torchtitan">TorchTitan</a> · <a href="https://gitcode.com/cann/torchtitan-npu">TorchTitan-NPU</a></td>
+<td>选定 recipe、上游提交、TorchNPU/CANN、模型与并行配置、训练启动和恢复。</td>
+</tr>
+</tbody>
+</table>
+<p>外部文档中的 <code>main</code>、<code>master</code>、<code>latest</code> 会随项目更新。开始一个可复现实验时，用所选 tag、提交、文档版本和镜像摘要冻结引用。</p>
+<h2 id="ch11-6-可复用评审模板">6. 可复用评审模板</h2>
+<table>
+<thead>
+<tr>
+<th>交付物</th>
+<th>最少应填写的字段</th>
+<th>完整指引</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>算子用例矩阵</td>
+<td>case ID、业务来源、输入和输出分片、每 rank shape、dtype/layout、通信组、eager/Graph、预期与实际结果。</td>
+<td><a href="05-算子开发构建与调测.html">第 05 章开发和调测</a></td>
+</tr>
+<tr>
+<td>算子出口报告</td>
+<td>支持/拒绝边界、精度参考和误差、基线与候选的绝对时延、峰值 workspace、设备原始记录、覆盖结论。</td>
+<td><a href="06-算子出口标准与理论性能分析.html">第 06 章出口与性能分析</a></td>
+</tr>
+<tr>
+<td>入网部署记录</td>
+<td>模型/引擎/驱动/CANN 与制品摘要、拓扑和 rank 映射、入口和开关、资源、回退与健康检查。</td>
+<td><a href="09-算子入网集成与部署.html">第 09 章集成与部署</a></td>
+</tr>
+<tr>
+<td>整网评测报告</td>
+<td>业务画像、指标定义、负载与取样、quality gate、各档 A/B、异常统计、证据路径和验收结论。</td>
+<td><a href="10-整网测评与入网验收.html">第 10 章入网验收</a></td>
+</tr>
+</tbody>
+</table>
+<p><a href="00-导读与学习路径.html">返回导读</a> · <a href="index.html#contents">查看知识体系大纲</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="10-整网测评与入网验收.html"><span>整网测评与入网验收</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

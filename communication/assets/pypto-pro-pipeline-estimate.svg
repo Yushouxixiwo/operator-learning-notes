@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 375" role="img" aria-labelledby="title desc">
+  <title id="title">四块远端输入的串行与理想流水耗时</title>
+  <desc id="desc">在每块传输 1.49152 微秒、计算 0.9 微秒的假设下，串行交替传输和计算用时 9.56608 微秒。双阶段流水同时进行传输与前一块的计算，用时 6.86608 微秒。</desc>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label, .total { font-size: 16px; font-weight: 700; }
+    .detail, .event, .scale { font-size: 14px; fill: #415a73; }
+    .event { font-weight: 700; }
+    .frame { fill: #f7fafe; stroke: #d9e4ef; }
+    .band { fill: #fff; stroke: #d9e4ef; }
+    .tx { fill: #e3efff; stroke: #aac8e9; }
+    .gemm { fill: #e7f6ef; stroke: #a4d2c2; }
+    .tick { fill: none; stroke: #8199b0; stroke-width: 1.2; }
+    .end { stroke: #634b96; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  </style>
+  <rect class="frame" x="1" y="1" width="1078" height="373" rx="20"/>
+  <text class="heading" x="29" y="43">同样的四个远端块，怎样排出两种时序</text>
+  <text class="detail" x="29" y="66">教学模型 · 每块传输约 1.492 µs，每块计算 0.900 µs</text>
+  <rect class="band" x="28" y="90" width="1023" height="79" rx="10"/>
+  <rect class="band" x="28" y="185" width="1023" height="123" rx="10"/>
+  <text class="label" x="47" y="134">逐块串行</text>
+  <text class="label" x="47" y="212">理想双阶段</text>
+  <text class="detail" x="47" y="240">通信</text>
+  <text class="detail" x="47" y="281">计算</text>
+  <path class="end" d="M981.29 107V155"/>
+  <path class="end" d="M765.29 205V295"/>
+  <rect class="tx" x="216.00" y="114" width="119.32" height="33" rx="5"/>
+  <text class="event" x="275.66" y="135" text-anchor="middle">传 0</text>
+  <rect class="gemm" x="335.32" y="114" width="72.00" height="33" rx="5"/>
+  <text class="event" x="371.32" y="135" text-anchor="middle">算 0</text>
+  <rect class="tx" x="407.32" y="114" width="119.32" height="33" rx="5"/>
+  <text class="event" x="466.98" y="135" text-anchor="middle">传 1</text>
+  <rect class="gemm" x="526.64" y="114" width="72.00" height="33" rx="5"/>
+  <text class="event" x="562.64" y="135" text-anchor="middle">算 1</text>
+  <rect class="tx" x="598.64" y="114" width="119.32" height="33" rx="5"/>
+  <text class="event" x="658.30" y="135" text-anchor="middle">传 2</text>
+  <rect class="gemm" x="717.96" y="114" width="72.00" height="33" rx="5"/>
+  <text class="event" x="753.96" y="135" text-anchor="middle">算 2</text>
+  <rect class="tx" x="789.96" y="114" width="119.32" height="33" rx="5"/>
+  <text class="event" x="849.63" y="135" text-anchor="middle">传 3</text>
+  <rect class="gemm" x="909.29" y="114" width="72.00" height="33" rx="5"/>
+  <text class="event" x="945.29" y="135" text-anchor="middle">算 3</text>
+  <rect class="tx" x="216.00" y="208" width="119.32" height="33" rx="5"/>
+  <text class="event" x="275.66" y="229" text-anchor="middle">传 0</text>
+  <rect class="gemm" x="335.32" y="259" width="72.00" height="33" rx="5"/>
+  <text class="event" x="371.32" y="280" text-anchor="middle">算 0</text>
+  <rect class="tx" x="335.32" y="208" width="119.32" height="33" rx="5"/>
+  <text class="event" x="394.98" y="229" text-anchor="middle">传 1</text>
+  <rect class="gemm" x="454.64" y="259" width="72.00" height="33" rx="5"/>
+  <text class="event" x="490.64" y="280" text-anchor="middle">算 1</text>
+  <rect class="tx" x="454.64" y="208" width="119.32" height="33" rx="5"/>
+  <text class="event" x="514.30" y="229" text-anchor="middle">传 2</text>
+  <rect class="gemm" x="573.96" y="259" width="72.00" height="33" rx="5"/>
+  <text class="event" x="609.96" y="280" text-anchor="middle">算 2</text>
+  <rect class="tx" x="573.96" y="208" width="119.32" height="33" rx="5"/>
+  <text class="event" x="633.63" y="229" text-anchor="middle">传 3</text>
+  <rect class="gemm" x="693.29" y="259" width="72.00" height="33" rx="5"/>
+  <text class="event" x="729.29" y="280" text-anchor="middle">算 3</text>
+  <text class="total" x="995" y="105">9.57 µs</text>
+  <text class="total" x="782" y="282">6.87 µs</text>
+  <path class="tick" d="M216 322H1016"/>
+  <text class="scale" x="47" y="348">时间（µs）</text>
+  <path class="tick" d="M216.00 322v7"/>
+  <text class="scale" x="216.00" y="348" text-anchor="middle">0</text>
+  <path class="tick" d="M376.00 322v7"/>
+  <text class="scale" x="376.00" y="348" text-anchor="middle">2</text>
+  <path class="tick" d="M536.00 322v7"/>
+  <text class="scale" x="536.00" y="348" text-anchor="middle">4</text>
+  <path class="tick" d="M696.00 322v7"/>
+  <text class="scale" x="696.00" y="348" text-anchor="middle">6</text>
+  <path class="tick" d="M856.00 322v7"/>
+  <text class="scale" x="856.00" y="348" text-anchor="middle">8</text>
+  <path class="tick" d="M1016.00 322v7"/>
+  <text class="scale" x="1016.00" y="348" text-anchor="middle">10</text>
+</svg>

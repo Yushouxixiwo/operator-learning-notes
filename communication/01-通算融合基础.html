@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>01 通算融合基础 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html" aria-current="page"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch01" aria-labelledby="ch01-title">
+  <header class="chapter-header">
+    <span class="chapter-number">01</span>
+    <h1 id="ch01-title">通算融合基础</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch01-1-为什么会有通信">1. 为什么会有通信</a></li><li><a href="#ch01-2-为什么需要通算融合">2. 为什么需要通算融合</a></li><li><a href="#ch01-3-什么是通算融合">3. 什么是通算融合</a></li><li><a href="#ch01-4-通算融合的基本概念">4. 通算融合的基本概念</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="00-导读与学习路径.html">上一章《导读与学习路径》</a> · <a href="index.html#contents">知识体系大纲</a></p>
+<h2 id="ch01-1-为什么会有通信">1. 为什么会有通信</h2>
+<h3 id="ch01-11-为什么分片">1.1 为什么分片</h3>
+<p>一张卡能放下的模型状态和能完成的计算都有上限。训练时要为权重、梯度、优化器状态和激活留空间，推理时要为权重、KV Cache 和运行所需的中间数据留空间。假设一个模型的权重占 64 GiB，每张卡能给权重留出 40 GiB，一张卡放不下。沿适当的维度平均分到两张卡，每张卡的权重占 32 GiB，剩余状态和临时空间仍需单独核算。<a href="https://docs.pytorch.org/tutorials/intermediate/FSDP_tutorial.html">PyTorch FSDP2 入门</a> · <a href="https://docs.vllm.ai/projects/ascend/en/latest/">vLLM Ascend 并行与部署文档</a></p>
+<p>即使单卡放得下，也可以把一层矩阵乘的工作分给多张卡并行完成，目标是缩短这一层的执行时间。也可以将不同样本分配给不同模型副本，以提高整体吞吐。前一种是张量并行的一个用法，后一种是数据并行。选择怎么分，要先知道想解决显存、单次计算时延还是吞吐问题。<a href="https://docs.pytorch.org/docs/main/distributed/tensor.parallel.html">PyTorch 张量并行</a> · <a href="https://docs.pytorch.org/docs/main/notes/ddp.html">PyTorch DDP 设计说明</a></p>
+<h3 id="ch01-12-为什么分片后会有通信">1.2 为什么分片后会有通信</h3>
+<p><strong>下一步需要其他 rank 持有的数据，或需要合并多个 rank 的计算结果时，就会产生跨卡通信。</strong> 以线性层 <code>Y = X @ W</code> 为例，两张卡沿矩阵乘的收缩维 <code>K</code> 分工。<code>X</code> 沿列拆，<code>W</code> 沿行拆，每张卡用自己的 <code>Xᵣ</code> 和 <code>Wᵣ</code> 计算 <code>Pᵣ = Xᵣ @ Wᵣ</code>。两份 <code>Pᵣ</code> 的形状相同，覆盖 <code>Y</code> 的相同位置。完整结果是 <code>Y = P₀ + P₁</code>，因此各卡必须交换部分和并归约。<a href="https://docs.pytorch.org/docs/main/distributed/tensor.parallel.html">PyTorch 张量并行中的 RowwiseParallel</a></p>
+<p><img src="assets/sharding-and-communication.svg" alt="同一个线性层的两种分工。沿 K 切分时，两张卡算出的部分和覆盖相同输出位置，需要跨卡相加。沿输出列 N 切分时，两张卡分别生成自己的输出列，下游沿用相同分片时可以在本地接着算。" decoding="async" /></p>
+<p>在图的左边，如果每卡都要完整的 <code>Y</code>，用 AllReduce 归约并复制。若下游只需要 <code>Y</code> 的对应分片，可用 ReduceScatter 归约后直接分发。右边假定每卡在这一步开始前已经持有完整 <code>X</code>，各自算出的 <code>Y</code> 列可以由本卡下游直接使用。<strong>判断哪里会通信，要把每步的输出布局和下一步的输入布局放在一起看。</strong> <a href="https://docs.pytorch.org/docs/main/distributed/tensor.parallel.html">PyTorch 张量并行布局</a> · <a href="https://www.hiascend.com/doc_center/source/zh/canncommercial/80RC3/developmentguide/hccl/hcclug/hcclug_000004.html">昇腾 HCCL 集合通信原语</a></p>
+<h2 id="ch01-2-为什么需要通算融合">2. 为什么需要通算融合</h2>
+<p>集合通信能够交换或归约数据，把结果交给指定的 rank。模型花多少时间等这份结果，还取决于通信何时开始。仍以 <code>MatMul → ReduceScatter</code> 为例，如果每卡都等整份部分和算好才发起 ReduceScatter，已经算好的块也要跟着等。加快链路能缩短传输本身，细化计算与通信的交接粒度则能把通信启动得更早。<a href="https://docs.pytorch.org/docs/2.14/distributed.html#synchronous-and-asynchronous-collective-operations">PyTorch 集合通信的同步与异步调用</a> · <a href="https://github.com/hicann/ops-transformer/blob/master/mc2/matmul_reduce_scatter/README.md">昇腾 MatmulReduceScatter 实现说明</a></p>
+<p>异步集合通信可以和其他独立计算并行。要让同一份输入的前一块先进入通信，则要把前后操作之间的依赖表达成按块就绪。假设各卡将部分和分成两个能独立归约的块，每块 MatMul 用时 3 ms，每块归约用时 2 ms，整份归约用时 4 ms。下表忽略分块开销与并行时的资源争用。<a href="https://docs.pytorch.org/docs/2.14/distributed.html#synchronous-and-asynchronous-collective-operations">PyTorch 集合通信的同步与异步调用</a></p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>MatMul</th>
+<th>ReduceScatter</th>
+<th>结果就绪</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整张量串行</td>
+<td>0–3 ms 算块 0，3–6 ms 算块 1</td>
+<td>6–10 ms 归约整份数据</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td>按块融合</td>
+<td>0–3 ms 算块 0，3–6 ms 算块 1</td>
+<td>3–5 ms 归约块 0，6–8 ms 归约块 1</td>
+<td>8 ms</td>
+</tr>
+</tbody>
+</table>
+<p>示意中，两条路径的计算量、有效传输量和输出布局相同，块 0 的归约与块 1 的计算重叠了 2 ms，整个结果因此早 2 ms 就绪。如果原先已有独立计算覆盖通信，或必须等完整输入才能开始下一阶段，可进一步消除的等待就有限。</p>
+<h2 id="ch01-3-什么是通算融合">3. 什么是通算融合</h2>
+<p><strong>通算融合是在同一段模型计算路径上，联合安排计算、通信和两者之间的数据交接。</strong> 以 MatMul + ReduceScatter 为例，两者共用一套分块和就绪规则，MatMul 产生第一块部分和后，通信就能接手这一块，MatMul 同时推进下一块。对外按算子约定交付已经归约和分片的输出。如果接口按整张量提供完成条件，调用方仍在整个输出就绪后消费它。<a href="https://github.com/hicann/ops-transformer/blob/master/mc2/matmul_reduce_scatter/README.md">昇腾 MatmulReduceScatter 实现说明</a></p>
+<p><strong>重叠</strong>描述时间线上计算和通信同时在跑。框架发起异步集合通信，再执行与它无依赖的计算，就可能形成重叠。<strong>算子级融合</strong>把相互依赖的模型计算和通信纳入同一个算子的调度，例如让通信逐块接手 MatMul 的结果。本知识体系主要讨论 PyPTO-Pro 开发的这类算子，昇腾的 MC2 算子提供了参考。<a href="https://docs.pytorch.org/docs/main/notes/ddp.html">PyTorch DDP 设计说明</a> · <a href="https://github.com/hicann/ops-transformer/blob/master/mc2/matmul_reduce_scatter/README.md">昇腾 MatmulReduceScatter 实现说明</a></p>
+<h3 id="ch01-31-每个通信点都适合做通算融合吗">3.1 每个通信点都适合做通算融合吗</h3>
+<table>
+<thead>
+<tr>
+<th>方式</th>
+<th>侧重点</th>
+<th>通信范围</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>集合通信（HCCL 等）</strong></td>
+<td>按组完成一项约定的数据操作，确定每个成员拿到什么结果。</td>
+<td>指定通信组的全体成员。组可在单机内，也可跨机，取决于后端与拓扑。</td>
+<td>数据并行训练，对各副本的梯度做 AllReduce。</td>
+</tr>
+<tr>
+<td><strong>通算融合（MC2 算子）</strong></td>
+<td>把模型计算与数据交换一起调度，让某块的通信与另一块的计算并行。</td>
+<td>具体算子涉及的通信组或对端。以 ReduceScatter 为例，参与者仍是该通信组的全体成员。可用的卡数和拓扑由实现决定。</td>
+<td>张量并行线性层，把 MatMul 和 ReduceScatter 做成按块流水。</td>
+</tr>
+<tr>
+<td><strong>HIXL 单边通信</strong></td>
+<td>将指定缓冲区的数据读到本地或写到远端。</td>
+<td>每次传输面向指定对端，端点可在不同机器上，具体范围由连接与传输配置决定。</td>
+<td>Prefill/Decode 分离时，Decode 拉取该请求的 KV Cache。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>直接使用集合通信的场景。</strong> DDP 的梯度桶已经算好，现在需要同组所有副本拿到聚合后的梯度。AllReduce 直接交付这个结果。DDP 还能在一个桶归约时继续计算其他桶的梯度。如果已有调度覆盖了主要等待，就沿用集合通信。MC2 的输入输出契约针对具体的计算与通信组合，独立的梯度同步仍由 AllReduce 表达。<a href="https://docs.pytorch.org/docs/main/notes/ddp.html">PyTorch DDP 设计说明</a> · <a href="https://github.com/hicann/hccl/blob/master/docs/zh/user_guide/hccl_intro.md">HCCL 官方简介</a></p>
+<p><strong>值得用 MC2 的场景。</strong> 张量并行层反复出现「整份 MatMul 算完才开始 ReduceScatter」的等待，且各卡能够按相同的分块顺序产出部分和。单次整张量 ReduceScatter 只能在收到调用方提供的输入后推进，调用方需要改变操作边界，才能让提前就绪的块先归约。MC2 把这种分块交接纳入算子内部。组员和归约后的结果归属沿用原来的 ReduceScatter 语义。<a href="https://github.com/hicann/ops-transformer/blob/master/mc2/matmul_reduce_scatter/README.md">昇腾 MatmulReduceScatter 说明</a></p>
+<p><strong>使用 HIXL 的场景。</strong> Decode 实例要的是一份已经由 Prefill 实例生成的缓存。这次操作的目标是把指定缓存块交给指定端点，传输完成后由服务引擎接续 Decode。需要调优时，先看链路、缓存搬运和请求调度。<a href="https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta2/commlib/hixlug/hixldev_001.html">昇腾 HIXL 单边通信库开发指南</a> · <a href="https://github.com/hicann/hixl">HIXL 官方仓库</a></p>
+<h2 id="ch01-4-通算融合的基本概念">4. 通算融合的基本概念</h2>
+<h3 id="ch01-41-节点npurank-和通信域">4.1 节点、NPU、rank 和通信域</h3>
+<p>节点是一台运行任务的服务器，NPU 是服务器上的设备。rank 是通信参与者的编号。本章用常见的一进程一卡映射，每个进程绑定一张 NPU。<strong>全局 rank 标识整个作业中的进程，组内 rank 标识该进程在某个通信组中的位置，设备号标识本机 NPU。</strong> <a href="https://docs.pytorch.org/docs/2.14/distributed.html">PyTorch 分布式通信与进程组</a></p>
+<p><img src="assets/nodes-ranks-and-groups.svg" alt="两个节点各有两张 NPU，共四个进程。默认通信域包含全局 rank 0、1、2、3。子通信域包含全局 rank 0 和 2，在组内分别编号为 0 和 1。两个子组成员都绑定各自节点的 NPU 0。" decoding="async" /></p>
+<p>图里的子通信域把节点 A 的全局 rank 0 和节点 B 的全局 rank 2 组成一组。在这个组上发起两卡 AllReduce，只有这两个成员参加，组内 rank 分别是 0 和 1。两台机器各自有一张本机 <code>NPU 0</code>。<strong>通信域说明谁参与，互联拓扑说明这些设备之间怎样连接。</strong> 相同规模的通信组配置到不同设备上，所经链路和性能可能不同。第 02 章会展开互联拓扑，下文的两卡例子统一用组内 rank 0 和 1 指代参与者。<a href="https://docs.pytorch.org/docs/2.14/distributed.html#groups">PyTorch 创建通信组与 rank 映射</a></p>
+<h3 id="ch01-42-数据布局与归属">4.2 数据布局与归属</h3>
+<p><strong>全局 shape</strong> 是把张量作为整体看时的形状。<strong>本地 shape</strong> 是一个 rank 实际持有的数据形状。这里的<strong>布局</strong>指跨 rank 的分布方式，描述各 rank 持有的内容与全局张量的对应关系。以全局形状为 <code>[4]</code> 的一维张量为例，每个 rank 可能持有以下内容。<a href="https://docs.pytorch.org/docs/2.14/distributed.tensor.html">PyTorch DTensor 布局与 Placement</a></p>
+<table>
+<thead>
+<tr>
+<th>布局</th>
+<th>Rank 0 持有</th>
+<th>Rank 1 持有</th>
+<th>如何得到全局张量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分片（Shard）</td>
+<td>前半段 <code>[a, b]</code>，本地 shape <code>[2]</code></td>
+<td>后半段 <code>[c, d]</code>，本地 shape <code>[2]</code></td>
+<td>按分片的位置拼接，得到 <code>[a, b, c, d]</code>。</td>
+</tr>
+<tr>
+<td>复制（Replicate）</td>
+<td>完整的 <code>[a, b, c, d]</code>，本地 shape <code>[4]</code></td>
+<td>同一份完整的 <code>[a, b, c, d]</code>，本地 shape <code>[4]</code></td>
+<td>两边都已经有完整结果。</td>
+</tr>
+<tr>
+<td>部分结果（Partial）</td>
+<td>位置 0 到 3 的一份部分和 <code>[1, 2, 3, 4]</code></td>
+<td>同一组位置的另一份部分和 <code>[10, 20, 30, 40]</code></td>
+<td>按位置求和，得到 <code>[11, 22, 33, 44]</code>。</td>
+</tr>
+</tbody>
+</table>
+<p>先确定哪个 rank 持有哪些位置，再写出下一步所需的布局。例如分片变复制，可以用 AllGather。各卡部分结果变成归约后的分片，可以用 ReduceScatter。本端与远端也是相对的，从 rank 0 看，rank 0 是本端，rank 1 是远端。<a href="https://docs.pytorch.org/docs/2.14/distributed.tensor.html">PyTorch DTensor 布局转换</a></p>
+<h3 id="ch01-43-通信原语">4.3 通信原语</h3>
+<p>读每种原语时，先站在一个 rank 上问四件事。本端一开始持有什么？本端要发哪部分给对端？需要对端发来哪部分？收到后，本端要直接写入、拼接，还是参与归约？以下用两卡直接交换解释数据依赖，通信库根据实现决定具体的搬运、归约位置和调度顺序。归约以 <code>SUM</code> 为例。<a href="https://www.hiascend.com/doc_center/source/zh/canncommercial/80RC3/developmentguide/hccl/hcclug/hcclug_000004.html">昇腾 HCCL 集合通信原语</a> · <a href="https://docs.pytorch.org/docs/2.14/distributed.html">PyTorch 分布式通信接口</a></p>
+<p><img src="assets/two-rank-communication-primitives.svg" alt="六种两卡原语在各 rank 的四步数据流。每列依次列出本端持有的数据、发给对端的数据、从对端接收的数据，以及本端处理和最终结果。" decoding="async" /></p>
+<h4 id="ch01-send--recv定向传输">Send / Recv（定向传输）</h4>
+<ul>
+<li><strong>Rank 0</strong> 持有 <code>[a, b]</code>，通过 Send 把整段发给 rank 1。本次传输只出不进，源缓冲区保留 <code>[a, b]</code>。</li>
+<li><strong>Rank 1</strong> 准备接收缓冲区，通过 Recv 从 rank 0 接收 <code>[a, b]</code>。本次传输只进不出，把收到的数据写入接收缓冲区。Recv 是 Receive 的缩写。</li>
+</ul>
+<h4 id="ch01-allgather交换并拼接本地分片">AllGather（交换并拼接本地分片）</h4>
+<ul>
+<li><strong>Rank 0</strong> 持有 <code>[a]</code>，发出 <code>[a]</code>，接收 rank 1 的 <code>[b]</code>，把本地 <code>[a]</code> 放在前、远端 <code>[b]</code> 放在后，得到 <code>[a, b]</code>。</li>
+<li><strong>Rank 1</strong> 持有 <code>[b]</code>，发出 <code>[b]</code>，接收 rank 0 的 <code>[a]</code>，把远端 <code>[a]</code> 放在前、本地 <code>[b]</code> 放在后，也得到 <code>[a, b]</code>。两端都按来源 rank 排列结果。</li>
+</ul>
+<h4 id="ch01-reducescatter只交换对端需要归约的那一段">ReduceScatter（只交换对端需要归约的那一段）</h4>
+<p>两张卡各持有完整形状的一份贡献。示例中，第 1 个元素的归约结果归 rank 0，第 2 个元素的结果归 rank 1。</p>
+<ul>
+<li><strong>Rank 0</strong> 持有 <code>[1, 2]</code>，发出第 2 个元素 <code>[2]</code> 给 rank 1，需要 rank 1 发来第 1 个元素 <code>[10]</code>，与本地第 1 个元素相加，得到 <code>[11]</code>。</li>
+<li><strong>Rank 1</strong> 持有 <code>[10, 20]</code>，发出第 1 个元素 <code>[10]</code> 给 rank 0，需要 rank 0 发来第 2 个元素 <code>[2]</code>，与本地第 2 个元素相加，得到 <code>[22]</code>。</li>
+</ul>
+<h4 id="ch01-allreduce两端都要完整归约结果">AllReduce（两端都要完整归约结果）</h4>
+<ul>
+<li><strong>Rank 0</strong> 持有 <code>[1, 2]</code>，发出整段 <code>[1, 2]</code>，接收 rank 1 的 <code>[10, 20]</code>，按位置计算 <code>[1 + 10, 2 + 20]</code>，得到 <code>[11, 22]</code>。</li>
+<li><strong>Rank 1</strong> 持有 <code>[10, 20]</code>，发出整段 <code>[10, 20]</code>，接收 rank 0 的 <code>[1, 2]</code>，按位置计算 <code>[10 + 1, 20 + 2]</code>，也得到 <code>[11, 22]</code>。</li>
+</ul>
+<p>图中用整段直交换说明两端依赖。实现也可以先 ReduceScatter，让每个 rank 拿到归约后的分片，再用 AllGather 让每个 rank 得到完整结果。</p>
+<h4 id="ch01-alltoall按目的-rank-交换等长分段">AllToAll（按目的 rank 交换等长分段）</h4>
+<ul>
+<li><strong>Rank 0</strong> 持有给自己的 <code>[a]</code> 和给 rank 1 的 <code>[b]</code>。保留 <code>[a]</code>，发出 <code>[b]</code>，接收 rank 1 发给自己的 <code>[c]</code>，按来源 rank 拼成 <code>[a, c]</code>。</li>
+<li><strong>Rank 1</strong> 持有给 rank 0 的 <code>[c]</code> 和给自己的 <code>[d]</code>。保留 <code>[d]</code>，发出 <code>[c]</code>，接收 rank 0 发给自己的 <code>[b]</code>，按来源 rank 拼成 <code>[b, d]</code>。</li>
+</ul>
+<h4 id="ch01-alltoallv按目的-rank-交换不等长分段">AllToAllV（按目的 rank 交换不等长分段）</h4>
+<ul>
+<li><strong>Rank 0</strong> 持有给自己的 <code>[a]</code> 和给 rank 1 的 <code>[b, c]</code>。发出两个元素 <code>[b, c]</code>，从 rank 1 接收一个元素 <code>[d]</code>，把本地 <code>[a]</code> 和收到的 <code>[d]</code> 拼成 <code>[a, d]</code>。</li>
+<li><strong>Rank 1</strong> 持有给 rank 0 的 <code>[d]</code> 和给自己的 <code>[e]</code>。发出一个元素 <code>[d]</code>，从 rank 0 接收两个元素 <code>[b, c]</code>，把收到的 <code>[b, c]</code> 和本地 <code>[e]</code> 拼成 <code>[b, c, e]</code>。每个方向的发送长度与对端为该方向准备的接收长度要匹配。<a href="https://docs.pytorch.org/docs/2.14/distributed.html#torch.distributed.all_to_all_single">PyTorch <code>all_to_all_single</code> 的发送与接收分段</a></li>
+</ul>
+<h4 id="ch01-按发送和接收计算有效字节数">按发送和接收计算有效字节数</h4>
+<p><code>S</code> 表示某种原语的一份本地输入字节数，各行可取不同值。下表沿用上述两卡数据流，忽略本地复制、协议开销、对齐和算法内部额外搬运。</p>
+<table>
+<thead>
+<tr>
+<th>通信原语</th>
+<th>每个 rank 的有效发送 / 接收</th>
+<th>常见用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Send / Recv</td>
+<td>rank 0 <code>S / 0</code>，rank 1 <code>0 / S</code></td>
+<td>流水并行的相邻阶段传激活或梯度。</td>
+</tr>
+<tr>
+<td>AllGather</td>
+<td>每 rank <code>S / S</code></td>
+<td>FSDP 参数聚合，或矩阵乘前聚合分片输入。</td>
+</tr>
+<tr>
+<td>ReduceScatter</td>
+<td>每 rank <code>S/2 / S/2</code></td>
+<td>FSDP 梯度归约并恢复分片，或张量并行中归约并保留分片输出。</td>
+</tr>
+<tr>
+<td>AllReduce</td>
+<td>整段直接交换时每 rank <code>S / S</code></td>
+<td>数据并行梯度同步，或聚合张量并行部分和并复制结果。</td>
+</tr>
+<tr>
+<td>AllToAll</td>
+<td>每 rank <code>S/2 / S/2</code></td>
+<td>在 rank 间重排等量数据，例如切分维变更。</td>
+</tr>
+<tr>
+<td>AllToAllV</td>
+<td>rank <code>r</code> 发送 <code>B[r, peer]</code>，接收 <code>B[peer, r]</code></td>
+<td>MoE token 路由等按目的 rank 分发不等长数据。</td>
+</tr>
+</tbody>
+</table>
+<p><code>B[i, j]</code> 是 rank <code>i</code> 发往 rank <code>j</code> 的有效负载字节数。读带宽报告时要记清楚是按单 rank 的发送量、发送加接收量，还是组内所有 rank 的发送量算的。双向交换时，如果把两个 rank 的发送和接收都加起来，同一笔跨卡数据会分别在发送端和接收端计入。第 06 章会使用明确的计量口径估算时延和带宽。</p>
+<h3 id="ch01-44-通信范围参与顺序与发起方式">4.4 通信范围、参与顺序与发起方式</h3>
+<ul>
+<li><strong>集合通信与点对点通信描述参与范围。</strong> 集合通信由同一通信组的成员按兼容的顺序调用，对应操作的 dtype、形状和分片长度以接口契约为准。点对点通信指定源、目的和数据范围。使用匹配式 Send/Recv 时，源和目的两侧都要提交相应操作。出现多条设备流或多个通信组时，还要检查跨流依赖及运行时对并发使用的要求。<a href="https://docs.pytorch.org/docs/2.14/distributed.html">PyTorch 多通信组与点对点接口</a></li>
+<li><strong>单边通信与双边通信描述一次传输如何发起。</strong> 在单边 Put/Get 中，发起方利用已建立的远端可访问内存资源发起写入或读取，对端无需为每次传输提交匹配的收发操作。对端仍可能参与窗口注册、资源建立、通知等待及缓冲生命周期管理。集合通信的语义可以用多次单边操作来实现，通信组级的参与规则依然成立。<a href="https://www.hiascend.com/productbulletins/detail/830">昇腾 CANN 9.2.0 AIN 与对称窗口说明</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/README.md">Ascend C AIN + Blaze 样例</a></li>
+</ul>
+<h3 id="ch01-45-算子与数据块的粒度">4.5 算子与数据块的粒度</h3>
+<p>设计时会在几个层次上描述同一份数据。先区分哪个 rank 持有它、一次传多少、一次算多少，以及调用方能在什么边界拿到结果。</p>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>在通算融合中表示什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>分片（Shard）</td>
+<td>某个 rank 按全局布局持有的那部分数据。</td>
+</tr>
+<tr>
+<td>通信块（Chunk）</td>
+<td>某一轮提交或同步的一段通信数据。一个分片可以分几轮传输。</td>
+</tr>
+<tr>
+<td>Tile</td>
+<td>设备上组织搬运或计算时处理的数据块。一个通信块可以包含多个计算 Tile。把数据划分成 Tile 的过程称为 Tiling。</td>
+</tr>
+<tr>
+<td>算子与 Kernel</td>
+<td>算子定义调用方可见的输入、输出和功能。Kernel 是运行时提交到设备执行的程序。一个算子可由一个或多个 Kernel 实现。</td>
+</tr>
+</tbody>
+</table>
+<p>例如一段远端输入就绪后，计算可以把它拆成几个 Tile 处理。当后续块在当前块的计算期间向前推进时，就形成了<strong>流水</strong>。第 03 章会说明 Tile 在 PyPTO-Pro 中如何表示，第 04 章会说明如何按块组织通信依赖。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/programming_paradigm_overview.html">PyPTO-Pro Tile 编程范式</a></p>
+<h3 id="ch01-46-执行顺序数据就绪与缓冲区">4.6 执行顺序、数据就绪与缓冲区</h3>
+<p><strong>数据依赖</strong>是先后关系。生成数据的一方称为生产者，使用数据的一方称为消费者。对一个待传输的块，通信要等源数据产生，接收侧计算要等目标数据可读。两个块之间如果没有数据冲突，就有同时推进的机会，还需有足够的设备资源。</p>
+<p><strong>异步提交与同步。</strong> Host 可以把任务提交给 NPU 后继续做其他工作。看到异步接口返回，只能按接口约定判断任务下发到了哪一步。Stream 是设备任务队列，CANN 在同一 Stream 上按入队顺序执行任务。不同 Stream 间有依赖时，可以用 Event 表达等待。组内屏障（Barrier）是多个参与者约定的同步点，具体等待范围要看接口承诺。<a href="https://www.hiascend.com/doc_center/source/zh/canncommercial/900/programug/acldevg/runtime_doc_dev_0011.html">CANN Stream 管理</a> · <a href="https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/920beta2/API/runtimeapi/aclpythondevg_01_0003.html">CANN 同步与异步 API</a> · <a href="https://docs.pytorch.org/docs/2.14/distributed.html#torch.distributed.barrier">PyTorch Barrier</a></p>
+<p><strong>完成与可见性。</strong> 读写远端数据时，要分别核对请求已提交、传输达到接口定义的完成条件，以及消费者可安全读到目标数据。信号（Signal）可以通知另一方已到达某个约定阶段，收到信号后哪些数据可读，要看通信接口与同步规则。<a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 AIN 单边通信接口</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/ain_blaze_agmm_flow.md">Ascend C AIN 完成与就绪信号示例</a></p>
+<p><strong>缓冲区与复用。</strong> 发送缓冲区存放待传数据，接收缓冲区存放通信写入的目标数据。发送缓冲要保留到接口允许复用，接收缓冲要保留到消费者读完。确认何时能读与何时能覆盖，是设计同步依赖时的两个基本问题。</p>
+<h3 id="ch01-47-通信时延带宽与关键路径">4.7 通信时延、带宽与关键路径</h3>
+<ul>
+<li><strong>通信时延</strong>回答一轮通信从约定的开始到约定的完成用了多久。观察小数据块时，也要看启动和同步耗时。</li>
+<li><strong>有效带宽</strong>是约定口径下的有效数据量除以耗时。单 rank 发送带宽、发送加接收带宽和组内汇总值各有其计量范围。</li>
+<li><strong>关键路径</strong>是决定结果最早何时就绪的一串依赖步骤。第 2 节的整张量串行使通信时间都落在结果等待上，分块后部分通信被计算覆盖。算子性能看结果是否因此更早就绪，也要留意计算与通信对设备资源的争用。</li>
+</ul>
+<p>下一章把本章的计算、访存和跨卡传输映射到具体硬件资源。<a href="02-Ascend950硬件与通算能力.html">第 02 章《Ascend 950 硬件与通算能力》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="00-导读与学习路径.html"><span>导读与学习路径</span></a></div><div><span>下一章</span><a href="02-Ascend950硬件与通算能力.html"><span>Ascend 950 硬件与通算能力</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

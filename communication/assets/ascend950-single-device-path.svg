@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="531" viewBox="0 0 1040 531" role="img" aria-labelledby="title description">
+  <title id="title">Ascend 950 单卡计算数据通路</title>
+  <desc id="description">设备全局内存 GM 向两条计算路径提供输入。Cube 路径依次经 L1、L0A 和 L0B、矩阵乘加、L0C，再写回 GM。Vector 路径从 Unified Buffer 进入 Tile 或 Reg 计算，结果经 Unified Buffer 写回 GM。</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#315b9a"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#7046b0"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .detail { font-size: 15px; fill: #485970; }
+      .header { font-size: 19px; font-weight: 700; }
+      .node { font-size: 17px; font-weight: 700; }
+      .note { font-size: 14px; fill: #485970; }
+      .blue-text { fill: #315b9a; }
+      .purple-text { fill: #7046b0; }
+      .blue-line, .purple-line { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .blue-line { stroke: #315b9a; }
+      .purple-line { stroke: #7046b0; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="530" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">Ascend 950 单卡计算数据通路</text>
+  <text class="subtitle" x="37" y="78">从设备全局内存取数，在各自的片上存储处理后写回。</text>
+
+  <rect x="201" y="104" width="638" height="55" rx="12" fill="#eef3fa" stroke="#d6e2f0"/>
+  <text class="header" x="520" y="137" text-anchor="middle">GM 输入缓冲区</text>
+  <rect x="36" y="186" width="474" height="249" rx="16" fill="#f1f6ff" stroke="#d5e3f7"/>
+  <rect x="530" y="186" width="474" height="249" rx="16" fill="#f7f2fc" stroke="#eadcf6"/>
+  <rect x="201" y="463" width="638" height="42" rx="12" fill="#eef3fa" stroke="#d6e2f0"/>
+  <text class="header" x="520" y="490" text-anchor="middle">GM 输出缓冲区</text>
+
+  <g id="cube-path">
+    <text class="header blue-text" x="58" y="215">AIC / Cube</text>
+    <path class="blue-line" d="M273 160V228" marker-end="url(#arrow-blue)"/>
+    <rect x="58" y="231" width="430" height="34" rx="7" fill="#fff" stroke="#cbdcf3"/>
+    <text class="node" x="273" y="254" text-anchor="middle">L1 Buffer</text>
+    <path class="blue-line" d="M273 265V277" marker-end="url(#arrow-blue)"/>
+    <rect x="58" y="280" width="430" height="34" rx="7" fill="#fff" stroke="#cbdcf3"/>
+    <text class="node" x="273" y="303" text-anchor="middle">L0A / L0B 输入 Tile</text>
+    <path class="blue-line" d="M273 314V326" marker-end="url(#arrow-blue)"/>
+    <rect x="58" y="329" width="430" height="34" rx="7" fill="#e0edff" stroke="#bfd5f1"/>
+    <text class="node blue-text" x="273" y="352" text-anchor="middle">Cube 矩阵乘加</text>
+    <path class="blue-line" d="M273 363V375" marker-end="url(#arrow-blue)"/>
+    <rect x="58" y="378" width="430" height="34" rx="7" fill="#fff" stroke="#cbdcf3"/>
+    <text class="node" x="273" y="401" text-anchor="middle">L0C 累加结果</text>
+    <path class="blue-line" d="M273 412V459" marker-end="url(#arrow-blue)"/>
+    <text class="note" x="287" y="453">FIX 写回</text>
+  </g>
+
+  <g id="vector-path">
+    <text class="header purple-text" x="552" y="215">AIV / Vector</text>
+    <path class="purple-line" d="M767 160V228" marker-end="url(#arrow-purple)"/>
+    <rect x="552" y="231" width="430" height="34" rx="7" fill="#fff" stroke="#e4d6f2"/>
+    <text class="node" x="767" y="254" text-anchor="middle">片上 Unified Buffer</text>
+    <path class="purple-line" d="M767 265V273H654V277" marker-end="url(#arrow-purple)"/>
+    <path class="purple-line" d="M767 273H880V277" marker-end="url(#arrow-purple)"/>
+    <rect x="552" y="280" width="204" height="34" rx="7" fill="#f0e4fa" stroke="#ddc9ef"/>
+    <rect x="778" y="280" width="204" height="34" rx="7" fill="#f0e4fa" stroke="#ddc9ef"/>
+    <text class="node purple-text" x="654" y="303" text-anchor="middle">Tile 计算</text>
+    <text class="node purple-text" x="880" y="303" text-anchor="middle">Reg 计算</text>
+    <path class="purple-line" d="M654 314V321H880V314"/>
+    <path class="purple-line" d="M767 321V326" marker-end="url(#arrow-purple)"/>
+    <rect x="552" y="329" width="430" height="34" rx="7" fill="#fff" stroke="#e4d6f2"/>
+    <text class="node" x="767" y="352" text-anchor="middle">Unified Buffer 中的结果</text>
+    <path class="purple-line" d="M767 363V459" marker-end="url(#arrow-purple)"/>
+    <text class="note" x="781" y="453">MTE3 写回</text>
+  </g>
+</svg>

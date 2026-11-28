@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>06 算子出口标准与理论性能分析 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html" aria-current="page"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch06" aria-labelledby="ch06-title">
+  <header class="chapter-header">
+    <span class="chapter-number">06</span>
+    <h1 id="ch06-title">算子出口标准与理论性能分析</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch06-1-先定义验收范围和目标">1. 先定义验收范围和目标</a></li><li><a href="#ch06-2-功能验收">2. 功能验收</a></li><li><a href="#ch06-3-精度验收">3. 精度验收</a></li><li><a href="#ch06-4-理论性能怎样算">4. 理论性能怎样算</a></li><li><a href="#ch06-5-设备性能验收">5. 设备性能验收</a></li><li><a href="#ch06-6-验收记录模板">6. 验收记录模板</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="index.html#contents">知识体系大纲</a> · <a href="05-算子开发构建与调测.html">第 05 章《算子开发、构建与调测》</a></p>
+<p>算子出口验收回答三个问题。调用者能否在约定规格和入口上正确使用。输出是否达到约定精度。性能在目标环境下是否达标。第 05 章负责把问题定位到开发、构建与调测环节，本章负责把规格、阈值、测试结果和原始证据放在同一份验收记录里。下文计算继续使用两卡 AllGather + MatMul，测量示例中的耗时与目标线是演示数据。</p>
+<h2 id="ch06-1-先定义验收范围和目标">1. 先定义验收范围和目标</h2>
+<p>一个可以复跑的验收项至少包含 <strong>输入规格、执行环境、预期行为、判定依据、证据位置</strong>。先决定对外承诺的规格，再定义测试覆盖。不同平台、拓扑、输入布局、执行方式和 dtype 可以有不同的验收项。</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>需要事先写明的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>形状</td>
+<td>全局与每 rank 的 M、N、K，Batch 或 Token 维度，最大最小值，动态维度、尾块及零长度规则。</td>
+</tr>
+<tr>
+<td>类型和布局</td>
+<td>输入、输出、累加和中间通信的 dtype，ND／分形格式、stride、转置、量化 scale、地址与字节对齐。</td>
+</tr>
+<tr>
+<td>分布式约定</td>
+<td>通信组与组内 rank 顺序、每端持有的输入、输出切片归属、单节点或跨节点、目标卡数和链路。</td>
+</tr>
+<tr>
+<td>交付入口</td>
+<td>JIT、离线 aclnn、独立进程、Torch eager 或 ACL Graph 中承诺支持的组合。</td>
+</tr>
+<tr>
+<td>判定依据</td>
+<td>功能期望、精度门限与计算方式、性能目标与基线。列明是否要在多轮运行、指定卡组或图回放下成立。</td>
+</tr>
+</tbody>
+</table>
+<p>同一个算子可以按用例汇报“通过”“失败”“跳过”“不适用”。“跳过”保留触发原因和缺失证据。比如规格确有尾块要求、环境缺相应卡型时，这个用例仍待验证。契约本身明确拒绝该布局时，验收项应检查是否按约定报错。<a href="05-算子开发构建与调测.html#ch05-2-建立参考实现并分层验证">第 05 章分层开发与回归</a></p>
+<h2 id="ch06-2-功能验收">2. 功能验收</h2>
+<p>功能验收先检查<strong>结果是什么、落在哪里、何时可读</strong>。以两卡 AllGather + MatMul 为例，rank 0 和 rank 1 都要按组内顺序处理两份 A，各自使用本地 B，最后分别生成 <code>C0[512,128]</code> 和 <code>C1[512,128]</code>。用不同的 rank 和行编码验证拼接顺序，随后增大输入覆盖真实执行分支。</p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>验证点</th>
+<th>证据示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整除规格</td>
+<td>各 Block 负责的输出完整，组内 rank 顺序一致。</td>
+<td>输入种子、两 rank 的输出形状、首尾行和参考值。</td>
+</tr>
+<tr>
+<td>尾块与动态维度</td>
+<td>在所支持的维度上覆盖整块加尾块、最小块、不同 Key 与动态 shape 迁移。</td>
+<td>实际 Key、有效区间和尾块坐标，必要时保留缓冲区访问证据。</td>
+</tr>
+<tr>
+<td>重复调用和复用</td>
+<td>交替使用不同输入，多轮走同一窗口、Workspace 或图实例，确认先后两轮数据可区分。</td>
+<td>多轮校验结果、ready/ack 代次以及异常出现的首轮编号。</td>
+</tr>
+<tr>
+<td>多 rank 调度</td>
+<td>核对组内 rank 与设备映射，覆盖声明支持的卡组与通信范围。涉及不均衡输入时覆盖不同 rank 数据量或空分片。</td>
+<td>卡组与链路、两个方向的发送和接收量、各 rank 的退出码。</td>
+</tr>
+<tr>
+<td>交付入口</td>
+<td>在目标入口确认真实产物、输入输出和同流消费。承诺 ACL Graph 时增加 capture、首次 replay、多轮 replay 与输入更新。</td>
+<td>包和二进制校验和、入口、版本及设备结果。</td>
+</tr>
+<tr>
+<td>非法输入及异常路径</td>
+<td>对契约拒绝的 dtype、shape、layout 或参数，检查错误是否明确。多 rank 的失败应让测试在可观测的时间内退出。</td>
+<td>错误码或异常、首个失败位置、同组其他 rank 的行为。</td>
+</tr>
+</tbody>
+</table>
+<p>通信类问题常在第二轮才显现。两卡都等对端信号时，记录最后一次实际投递的块号、发送给谁、接收端等待哪一代信号，再判断属于建组、通信发布还是槽位复用问题。功能正确后才进入精度与性能验收。<a href="04-PyPTO-Pro通算融合与通信编程.html#ch04-51-allgather--matmul-按块推进">第 04 章双槽复用</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">PyPTO 上游窗口测试</a></p>
+<h2 id="ch06-3-精度验收">3. 精度验收</h2>
+<h3 id="ch06-31-参考结果与比较点">3.1 参考结果与比较点</h3>
+<p>参考实现从<strong>实际送进 Kernel 的输入值</strong>出发。比如测试 FP16 输入，先把测试数据转换成 FP16，CPU 参考再把同一批值提升到高精度计算。用 FP64 或已有高精度可信实现计算 <code>concat(A0, A1, dim=0) @ B_r</code>，最后按算子契约执行输出舍入，并在每个 rank 的公开输出上比对。输出为 FP32 时保留 FP32 输出约定。带量化时，还要使用同一份 scale、分组规则和饱和／舍入方式，区分量化误差和实现误差。<a href="https://docs.pytorch.org/docs/2.15/notes/numerical_accuracy.html">PyTorch 数值精度说明</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO 两卡参考实现</a></p>
+<table>
+<thead>
+<tr>
+<th>输入分布</th>
+<th>能揭示什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>小整数、零、单位结构</td>
+<td>识别 rank 乱序、列切片错位、重复累加与漏写。</td>
+</tr>
+<tr>
+<td>固定种子随机值</td>
+<td>检验常见分布下的整体数值偏差，也便于复现同一处失配。</td>
+</tr>
+<tr>
+<td>大小量级混合、正负抵消、长 K</td>
+<td>检查累加舍入、溢出以及近零参考值带来的相对误差放大。</td>
+</tr>
+<tr>
+<td>契约规定的非有限输入</td>
+<td>按算子约定检查 NaN、正负 Inf、掩码传播或参数拒绝。</td>
+</tr>
+<tr>
+<td>连续多轮、不同 rank 分布</td>
+<td>区分稳定数值误差与偶发数据错位。训练使用的算子还需覆盖约定的反向梯度。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch06-32-怎么算误差怎么定门限">3.2 怎么算误差、怎么定门限</h3>
+<p>设参考为 <code>y_ref</code>，实际为 <code>y</code>。绝对误差是 <code>abs(y - y_ref)</code>。逐元素通过条件可用 <code>abs(y - y_ref) &lt;= atol + rtol * abs(y_ref)</code>，其中 <code>atol</code> 约束靠近零的偏差，<code>rtol</code> 随参考值的量级放宽。若需要展示相对误差，可预先确定分母下限，用 <code>abs(y - y_ref) / max(abs(y_ref), eps)</code> 统计。这个展示指标和通过公式各自记录。精度报告同时给出违反门限的元素数与比例、最大绝对误差、最严重的坐标与两侧数值。<a href="https://docs.pytorch.org/docs/2.15/testing.html#torch.testing.assert_close">PyTorch assert_close</a></p>
+<p>例如只为演示公式，取 <code>atol=0.001</code>、<code>rtol=0.01</code>。参考值 <code>0.0001</code> 的允许误差是 <code>0.001001</code>，参考值 <code>10</code> 的允许误差是 <code>0.101</code>。算子实际门限应由输出 dtype、K 长度、累加方式、基准实现和模型要求共同确定，并在测试前记录依据。若项目另有误差比例或整网精度约束，应同时标明它的计算方法、输入范围与通过条件。跨 rank 归约时不同累加顺序也可能带来舍入差异。<a href="https://docs.pytorch.org/docs/2.15/notes/numerical_accuracy.html">PyTorch 数值精度说明</a> · <a href="https://docs.pytorch.org/docs/2.15/testing.html#torch.testing.assert_close">PyTorch assert_close</a></p>
+<p>一个可核对的精度条目可写成“rank 1，本地输出第 [m,n] 元素，对应全局 C 的 [m,n+128]，参考值 x，实际值 y，绝对误差 e，门限 a”。对偶发失败保留该轮的分片输入、输出和通信日志，便于排除因复用引起的值错位。</p>
+<h2 id="ch06-4-理论性能怎样算">4. 理论性能怎样算</h2>
+<p>先列出三类工作量，分别建立计算、访存和通信的时间下界或估计。之后根据资源是否共享、流水能否重叠，把它们落到同一条时间线上。在每张卡模型中用每 rank 的工作量，分析整组时再看最慢的 rank 和跨 rank 依赖。<a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">Roofline 原始技术报告</a> · <a href="02-Ascend950硬件与通算能力.html#ch02-11-单芯片规格速查">第 02 章硬件规格</a></p>
+<h3 id="ch06-41-算力与本地访存下界">4.1 算力与本地访存下界</h3>
+<p>沿用第 05 章形状。每 rank 用全局 A 的 512 行与本地 128 列相乘，K 为 384。一次乘加记 2 FLOP，计算量是 <code>2 × 512 × 128 × 384 = 50,331,648 FLOP</code>。这里用 950PR 某配置的 FP16 Cube 峰值 432 TFLOPS 和高速内存峰值 1.6 TB/s 示范。换型号、dtype 或硬件配置时，换成对应规格。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">Ascend 950 NPU 架构白皮书表 3-1</a></p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>计算方法</th>
+<th>每 rank 的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计算时间下界</td>
+<td>FLOP 除以适用的 Cube 峰值。</td>
+<td>约 <strong>0.117 µs</strong>。</td>
+</tr>
+<tr>
+<td>计算阶段的理想数据量</td>
+<td>计算完整输出，逻辑上读 A 384 KiB、读本地 B 96 KiB、写 FP32 C 256 KiB，各一次。</td>
+<td><strong>736 KiB</strong>。</td>
+</tr>
+<tr>
+<td>访存时间估计</td>
+<td>假定上述字节都走 HBM 且只搬一次，用数据量除以 1.6 TB/s。</td>
+<td>约 <strong>0.471 µs</strong>。</td>
+</tr>
+<tr>
+<td>增加通信读写的另一个估计</td>
+<td>GM 到 GM 的双向路径在每卡增加本地发送读取与本地接收写入，各 192 KiB。假定全部字节都经 HBM。</td>
+<td>数据量为 1,120 KiB，折合约 <strong>0.717 µs</strong>。</td>
+</tr>
+</tbody>
+</table>
+<p>以上字节量用于说明边界。真实实现可能多次读取 B，或让跨块复用命中 Cache。用设备计数或流水证据判断哪些数据实际经过 HBM。通信的载荷字节与 GM 读写字节属于两个资源口径，可以分别约束同一次执行。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">Ascend 950 NPU 架构白皮书 §4.3、§4.6</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/performance_optimization.html">PyPTO Pro 性能调优</a></p>
+<p><strong>Roofline 怎么读。</strong> 算术强度 <code>I = F / Q</code>，其中 <code>F</code> 是计算量，<code>Q</code> 是所分析内存层实际或假定承担的字节。估计上限为 <code>min(P_peak, I × B_memory)</code>，相应的时间下界写成 <code>max(F/P_peak, Q/B_memory)</code>。用 736 KiB 得到约 66.8 FLOP/B。示例配置的转折点 <code>432 / 1.6 = 270 FLOP/B</code>。按这个流量模型，访存侧给出的约束更紧。若优化后读写量下降或使用不同存储层，重新计算强度与带宽。<a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">Roofline 原始技术报告</a></p>
+<h3 id="ch06-42-通信量与延迟带宽模型">4.2 通信量与延迟带宽模型</h3>
+<p>两卡中每 rank 发送本地 A 分片 192 KiB，同时接收对端分片 192 KiB。链路分析先约定单向还是双向，以及带宽是对端有效载荷速率、算法带宽还是端口标称聚合值。若两方向能并行，时延要看较慢方向与共享链路约束。若有共同瓶颈，要用该瓶颈实际承受的负载估计。<a href="02-Ascend950硬件与通算能力.html#ch02-36-portlane-与带宽怎样读">第 02 章端口和带宽</a> · <a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">HCCL Test 官方指南</a></p>
+<p>可以用 <code>T_msg ≈ α + S / B_eff</code> 估一条消息。<code>α</code> 表示一次消息的固定开销，<code>S</code> 是这个口径下的有效字节，<code>B_eff</code> 是适用拓扑和消息范围内的有效带宽。用同一调用路径在多种大小上做设备侧基准，可从时延曲线估计截距和斜率。小包、跨交换层、多个方向并发或算法切换时按实际曲线取参数。单次消息的经验模型来自测量条件，结论随规格变动。<a href="https://www.sciencedirect.com/science/article/pii/S0167819106800219">Hockney 消息传输模型原文</a> · <a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">HCCL Test 官方指南</a></p>
+<p>以便手算，选教学参数 <code>B_eff=100 GB/s</code>、<code>α=1 µs</code>。每个 48 KiB Chunk 的纯带宽项约 0.492 µs，加固定项约 1.492 µs。四块若逐条承担固定开销，通信阶段约 5.97 µs。如果四块可合并成一条 192 KiB 消息，在同一个模型中估计约 2.97 µs。分块会增加消息开销，但第一个块到达就能启动计算。选择 Chunk 尺寸时要同时考虑启动时间、内存占用、双槽可复用间隔及计算 Tile 的消费节奏。</p>
+<h3 id="ch06-43-看流水启动稳态和排空">4.3 看流水启动、稳态和排空</h3>
+<p>把单卡远端部分抽象成通信与计算两个阶段。设有 <code>q</code> 个等长 Chunk，每块通信耗时 <code>T_comm</code>，计算耗时 <code>T_comp</code>。若两阶段可以并行，队列持续有可用槽，且各阶段耗时稳定，则有如下近似。</p>
+<pre><code class="language-text">逐块串行     q × (T_comm + T_comp)
+理想双阶段   T_comm + T_comp + (q - 1) × max(T_comm, T_comp)
+</code></pre>
+<p>示例取四个块，通信每块约 1.492 µs，计算每块假定 0.900 µs。逐块串行约 <strong>9.566 µs</strong>，理想双阶段约 <strong>6.866 µs</strong>。这部分只算远端块的流水时间。本地行的计算可填入独立时段，实际是否能填满由任务分工决定。图中两种排布使用相同的每块成本。</p>
+<p><img src="assets/pypto-pro-pipeline-estimate.svg" alt="四个远端块的时序对照。逐块串行先传后算，理想双阶段在计算前一块时传输下一块。每个块仍需等自身的数据到齐，最后一个计算块对应流水排空。" decoding="async" /></p>
+<p>真实时序约束包括设备核启动及数据和信号依赖、队列容量、通信与计算同时抢 GM，或者某个 rank 处理较慢导致对端等 ack。可在时间线上标出首块可消费时刻、每轮后续的等待和最后输出时刻。优先优化关键路径上的空隙。全局通信时间可以与计算时间有重叠，分开报告阶段时间与算子总用时。<a href="04-PyPTO-Pro通算融合与通信编程.html#ch04-51-allgather--matmul-按块推进">第 04 章的双槽依赖</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/visualization_tool/MindStudioInsight/docs/en/quick_start/system_tuning_quick_start.md">MindStudio Insight 系统调优</a></p>
+<h2 id="ch06-5-设备性能验收">5. 设备性能验收</h2>
+<h3 id="ch06-51-明确比较的基线与条件">5.1 明确比较的基线与条件</h3>
+<p>至少准备独立的金标准参考与同场性能基线。功能和精度的参考可以是 CPU 高精度实现。性能基线用目标设备上的未融合 AllGather → MatMul，或项目实际使用的上一版实现。若目标要求对齐 Ascend C（ASC）等已有实现，额外列出同场对照，记录是否使用同样的输入、入口和芯片资源。若改成不同语义、输出 dtype、卡组或部署条件，单列出结果及其适用范围。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/performance_optimization.html">PyPTO Pro 性能调优</a></p>
+<table>
+<thead>
+<tr>
+<th>固定项</th>
+<th>实验里怎么记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计算与通信输入</td>
+<td>同一 shape、dtype、layout、数据种子分布、分片和结果归属。</td>
+</tr>
+<tr>
+<td>运行条件</td>
+<td>NPU 型号和卡对、组内与跨层路径、驱动与固件、CANN/PyPTO 版本、频率或功耗状态及是否有其他负载。</td>
+</tr>
+<tr>
+<td>执行方式</td>
+<td>同一 aclnn/eager/Graph 口径，列出各版本自己的实现、Key 和产物校验和。</td>
+</tr>
+<tr>
+<td>编译及准备</td>
+<td>编译、缓存、建域、建窗、预热单列。把调试插桩和定位用的同步从正式采样移除。</td>
+</tr>
+<tr>
+<td>重复与达标线</td>
+<td>预先约定稳态样本数、p50/min/max、绝对时延或收益门限，以及大波动或长尾的复查条件。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch06-52-用-msprof-取设备侧样本">5.2 用 msprof 取设备侧样本</h3>
+<p>用第 05 章采集模板开启 <code>--task-time=on --msproftx=on</code> 并指定本次采集目录。对每个规格、实现与执行方式采集 <strong>30 次稳态</strong>，把预检、首次编译、建窗和预热从稳态样本中排除。以 <code>op_summary_*.csv</code> 中目标设备任务的 <code>Task Duration</code> 为主，按 CSV 表头核对单位。保留对应的 Device、Stream、Task ID、算子名与样本索引。若有多种数据导出格式，以本次工具版本能复核的原始 CSV 和时间线为准。<a href="05-算子开发构建与调测.html#ch05-6-采集日志与第一份设备性能证据">第 05 章采集命令</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/700/TITools/Profiling/atlasprofiling_16_0067.html">msprof 算子明细字段</a></p>
+<p><strong>单设备、单 Kernel。</strong> 每次从匹配的一行读取 duration，30 个样本汇报 p50、min、max。若存在明显干扰，用日志解释该轮，复测时另记条件和样本。实际运行中的偶发等待应在分布中可见。</p>
+<p><strong>两卡、每 rank 一个 Kernel。</strong> 按同一次算子调用配对两卡的 duration，每次取两者较大值作为该轮的设备任务主指标，再做 30 轮统计。同时保留各 rank 的统计。两个 rank 的 Host 下发时差可以单列到辅助时间线。跨设备起止时间需要工具提供可比的时钟基准和可靠的调用对应关系。</p>
+<p><strong>一次调用包含多个设备任务。</strong> 先通过任务名、Stream、依赖和区间列出该调用的任务集合，再按约定在设备时间线上计算 span 或关键路径，并保留每个任务的 duration。若 span 中出现可辨认的 Host 下发间隙，将间隙单列。若无法可靠拆分，分别呈现单任务 duration 与含间隙的 span，并注明口径。重叠任务的耗时相加会重复计算重叠段，比较两种实现时应使用相同层级和边界的指标。<a href="https://www.hiascend.com/document/detail/en/mindstudio/700/TITools/Profiling/atlasprofiling_16_0067.html">msprof 算子明细字段</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/visualization_tool/MindStudioInsight/docs/en/quick_start/system_tuning_quick_start.md">MindStudio Insight 系统调优</a></p>
+<p>以下片段演示如何对已经配对的两 rank duration 取样。列表内每个元素都来自同一次调用，实际数据从保存的 CSV 及调用映射中选取。</p>
+<pre><code class="language-python">from statistics import median
+
+rank0_us = [23.1, 24.2, 23.8]
+rank1_us = [24.6, 24.0, 25.2]
+assert len(rank0_us) == len(rank1_us)
+
+samples_us = [max(t0, t1) for t0, t1 in zip(rank0_us, rank1_us)]
+print(f&quot;n={len(samples_us)} p50={median(samples_us):.1f} µs &quot;
+      f&quot;min={min(samples_us):.1f} µs max={max(samples_us):.1f} µs&quot;)
+</code></pre>
+<p>需要诊断用户调用总时间时，可以另外采集 Host 总耗时或入口到输出的端到端时间，记录它是否包含启动间隙、排队、Python 调度和等待。设备资源分析仍以实际对应的设备任务和时间线为据。<a href="https://www.hiascend.com/en-sg/document/detail/en/mindstudio/2610/TITools/msProf/docs/en/quick_start/msprof_quick_start.md">MindStudio msProf 快速入门</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/visualization_tool/MindStudioInsight/docs/en/quick_start/system_tuning_quick_start.md">MindStudio Insight 系统调优</a></p>
+<h3 id="ch06-53-怎样写出可复核的达标结论">5.3 怎样写出可复核的达标结论</h3>
+<p>下面用教学数据演示。假设已经约定该规格设备侧 p50 ≤ 26.0 µs。每 rank 按相同的逻辑调用边界计算设备侧耗时，覆盖完整的通信与计算，再按两 rank 每轮较大值汇报。采样数均为 30。</p>
+<table>
+<thead>
+<tr>
+<th>同规格实现</th>
+<th style="text-align:right">p50（µs）</th>
+<th style="text-align:right">min（µs）</th>
+<th style="text-align:right">max（µs）</th>
+<th>结论口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未融合基线</td>
+<td style="text-align:right">31.8</td>
+<td style="text-align:right">30.7</td>
+<td style="text-align:right">34.2</td>
+<td>作为同场对照。</td>
+</tr>
+<tr>
+<td>当前融合</td>
+<td style="text-align:right">24.6</td>
+<td style="text-align:right">23.9</td>
+<td style="text-align:right">26.8</td>
+<td>p50 满足演示门限。最大值单列，若最大值也有合同门限则单独判定。</td>
+</tr>
+</tbody>
+</table>
+<p>加速比为 <code>31.8 / 24.6 ≈ 1.29×</code>，p50 降幅为 <code>(31.8 - 24.6) / 31.8 ≈ 22.6%</code>。真实报告要同时给绝对用时、门限、输入规格、卡号、任务选取方式和原始 CSV；有 ASC 同场对照时增加对应行。它们让读者知道哪一项达标，哪一项仍待测。</p>
+<h2 id="ch06-6-验收记录模板">6. 验收记录模板</h2>
+<table>
+<thead>
+<tr>
+<th>条目</th>
+<th>填写内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>交付范围</td>
+<td>算子名、源码提交、调用 API、包路径及 SHA-256、SoC、软件配套版本。</td>
+</tr>
+<tr>
+<td>规格与运行条件</td>
+<td>全局与按 rank 的 shape、dtype、layout、卡组、设备号、链路、入口、TilingKey、Workspace。</td>
+</tr>
+<tr>
+<td>功能</td>
+<td>用例名、预期行为、通过/失败/跳过、退出码和日志。</td>
+</tr>
+<tr>
+<td>精度</td>
+<td>参考实现、输入种子与分布、累加与输出 dtype、阈值、按 rank 输出的误差值及最差坐标。</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>基线和当前绝对耗时、目标线、采集命令、有效样本数、p50/min/max、任务匹配方法、原始 CSV 和时间线。</td>
+</tr>
+<tr>
+<td>理论与差距</td>
+<td>算力/访存/通信估计的输入条件，实测中观察到的等待、瓶颈和适用范围。</td>
+</tr>
+<tr>
+<td>最终判断</td>
+<td>按功能、精度、性能分别列达标项与待验证项，保留例外和证据链接。</td>
+</tr>
+</tbody>
+</table>
+<p>整网的 TTFT、TPOT、吞吐和尾延迟需要在模型、请求和并发条件下评测。<a href="10-整网测评与入网验收.html">第 10 章《整网测评与入网验收》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="05-算子开发构建与调测.html"><span>算子开发、构建与调测</span></a></div><div><span>下一章</span><a href="07-大模型训练与推理基础.html"><span>大模型训练与推理基础</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

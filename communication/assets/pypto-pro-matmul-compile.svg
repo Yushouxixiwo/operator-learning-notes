@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 421" role="img" aria-labelledby="title desc">
+  <title id="title">PyPTO-Pro 分块 MatMul 的 JIT 编译与执行</title>
+  <desc id="desc">编译阶段从 Host 启动参数进入 Python DSL 解析和 Pro IR，经同步变换及 CCE CodeGen，由 BiSheng 生成 JIT 共享库。执行阶段由 Host Launcher 加载并提交到 Stream，设备上的各 Block 分别计算自己的输出 Tile。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#60819f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 24px; font-weight: 700; }
+    .lane { font-size: 15px; font-weight: 700; fill: #32608a; }
+    .step { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #475f78; }
+    .panel { fill: #f7fafe; stroke: #d9e4ef; }
+    .card { fill: #fff; stroke: #cdddeb; }
+    .artifact { fill: #ebf4ff; stroke: #a7c8eb; }
+    .device { fill: #eaf8f3; stroke: #a9d6c8; }
+    .flow { fill: none; stroke: #60819f; stroke-width: 2; marker-end: url(#arrow); }
+  </style>
+
+  <rect class="panel" x="1" y="1" width="1058" height="419" rx="20"/>
+  <text class="heading" x="32" y="43">分块 MatMul 的 JIT 路径</text>
+  <text class="detail" x="32" y="67">以首次遇到一个编译签名为例</text>
+
+  <text class="lane" x="32" y="109">编译</text>
+  <path class="flow" d="M255 172H278"/>
+  <path class="flow" d="M505 172H528"/>
+  <path class="flow" d="M755 172H778"/>
+  <rect class="card" x="32" y="125" width="222" height="94" rx="11"/>
+  <rect class="card" x="282" y="125" width="222" height="94" rx="11"/>
+  <rect class="card" x="532" y="125" width="222" height="94" rx="11"/>
+  <rect class="artifact" x="782" y="125" width="246" height="94" rx="11"/>
+  <text class="step" x="48" y="153">Host 绑定参数</text>
+  <text class="detail" x="48" y="177">A、B、C 与 Tiling 参数</text>
+  <text class="detail" x="48" y="198">确定编译签名</text>
+  <text class="step" x="298" y="153">DSL 解析为 Pro IR</text>
+  <text class="detail" x="298" y="177">保留 Block 的地址偏移</text>
+  <text class="detail" x="298" y="198">表达 K 循环与累加</text>
+  <text class="step" x="548" y="153">同步 Pass 与 CodeGen</text>
+  <text class="detail" x="548" y="177">按配置处理同步依赖</text>
+  <text class="detail" x="548" y="198">生成 kernel.cpp</text>
+  <text class="step" x="798" y="153">BiSheng 编译</text>
+  <text class="detail" x="798" y="177">编译 Kernel 和启动包装</text>
+  <text class="detail" x="798" y="198">得到 JIT 共享库（.so）</text>
+
+  <path d="M32 247H1028" fill="none" stroke="#d9e4ef"/>
+  <text class="lane" x="32" y="281">启动和执行</text>
+  <path class="flow" d="M340 343H361"/>
+  <path class="flow" d="M672 343H693"/>
+  <rect class="card" x="32" y="296" width="307" height="94" rx="11"/>
+  <rect class="card" x="365" y="296" width="306" height="94" rx="11"/>
+  <rect class="device" x="697" y="296" width="331" height="94" rx="11"/>
+  <text class="step" x="48" y="325">Host Launcher</text>
+  <text class="detail" x="48" y="349">加载 JIT 共享库并打包参数</text>
+  <text class="detail" x="48" y="371">设置本次启动的 block_dim</text>
+  <text class="step" x="381" y="325">Stream</text>
+  <text class="detail" x="381" y="349">提交设备任务</text>
+  <text class="detail" x="381" y="371">按 Stream 上的依赖执行</text>
+  <text class="step" x="713" y="325">Device 上的各个 Block</text>
+  <text class="detail" x="713" y="349">分别负责自己的输出 Tile</text>
+  <text class="detail" x="713" y="371">沿 K 累加后写回 C</text>
+</svg>

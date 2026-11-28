@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 Ascend 950 硬件与通算能力 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html" aria-current="page"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch02" aria-labelledby="ch02-title">
+  <header class="chapter-header">
+    <span class="chapter-number">02</span>
+    <h1 id="ch02-title">Ascend 950 硬件与通算能力</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch02-1-ascend-950pr950dt-和-atlas-950-是什么">1. Ascend 950PR、950DT 和 Atlas 950 是什么</a></li><li><a href="#ch02-2-单卡内部tensor-怎样进入计算核">2. 单卡内部，Tensor 怎样进入计算核</a></li><li><a href="#ch02-3-卡之间怎么连接数据怎么传">3. 卡之间怎么连接，数据怎么传</a></li><li><a href="#ch02-4-谁来发起和执行通信">4. 谁来发起和执行通信</a></li><li><a href="#ch02-5-根据拓扑选择设备和比较带宽">5. 根据拓扑选择设备和比较带宽</a></li><li><a href="#ch02-6-通信硬件查询手册">6. 通信硬件查询手册</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="01-通算融合基础.html">第 01 章《通算融合基础》</a> · <a href="index.html#contents">知识体系大纲</a></p>
+<p>第 01 章从数据分片解释了为什么要跨卡传输，以及哪些通信可以和计算重叠。本章把这些操作放到 Ascend 950 上，看数据留在哪级存储，哪类核负责计算，通信经什么链路，以及哪些资源会被两边同时使用。已经拿到开发机时，可以直接看<a href="#ch02-6-通信硬件查询手册">第 6 节硬件查询手册</a>。</p>
+<h2 id="ch02-1-ascend-950pr950dt-和-atlas-950-是什么">1. Ascend 950PR、950DT 和 Atlas 950 是什么</h2>
+<p><strong>Ascend 950PR 和 950DT 是同一架构下的 NPU 产品系列。</strong> 白皮书描述的芯片采用多 Die 封装，AI Die 承担主要计算，IO Die 提供外部互联相关能力，封装内还集成高速内存。白皮书将 950PR 主要定位于推荐、Prefill 和多模态推理，将 950DT 主要定位于 Decode 和训练。两者各有多个硬件配置。<strong>Atlas 950 SuperPoD</strong> 指由多个计算节点和交换设备组成的系统，系统的卡数、组网和聚合指标要查对应的部署规格。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§3</a> · <a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0002.html">华为云 Atlas 950 SuperPoD 介绍</a></p>
+<p>白皮书中的封装包括 2 个 AI Die 和 2 个 IO Die。芯片内通过 Die 间连线组织计算和访存。软件在运行时看到的是分配到的 NPU Device，再把进程 rank 映射到 Device。一个 AI 子系统包括 1 个 Cube 核和 2 个 Vector 核，具体可用核数随型号配置变化。写 Kernel 时要确认目标能启动多少 AIC 和 AIV，每个执行域有多大片上存储，以及各 Device 之间怎样连线。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§3</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a></p>
+<h3 id="ch02-11-单芯片规格速查">1.1 单芯片规格速查</h3>
+<p>下表摘取白皮书表 3-1 中与通算融合最相关的单芯片规格。斜线保留原表列出的不同配置，实际设备需按具体型号核对。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 3-1</a></p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>Ascend 950PR</th>
+<th>Ascend 950DT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cube 核数</td>
+<td>32 / 28</td>
+<td>36 / 32 / 28</td>
+</tr>
+<tr>
+<td>Vector 核数</td>
+<td>64 / 56</td>
+<td>72 / 64 / 56</td>
+</tr>
+<tr>
+<td>Cube 峰值 BF16 / FP16（TFLOPS）</td>
+<td>432 / 378</td>
+<td>486 / 432 / 378</td>
+</tr>
+<tr>
+<td>Cube 峰值 TF32（TFLOPS）</td>
+<td>216 / 189</td>
+<td>243 / 216 / 189</td>
+</tr>
+<tr>
+<td>Cube 峰值 HiF8 / MXFP8 / FP8（TFLOPS）</td>
+<td>865 / 756</td>
+<td>973 / 865 / 756</td>
+</tr>
+<tr>
+<td>Cube 峰值 INT8（TOPS）</td>
+<td>865 / 756</td>
+<td>973 / 865 / 756</td>
+</tr>
+<tr>
+<td>Cube 峰值 MXFP4（TFLOPS）</td>
+<td>1730 / 1513</td>
+<td>1946 / 1730 / 1513</td>
+</tr>
+<tr>
+<td>Vector 峰值 FP32（TFLOPS）</td>
+<td>27 / 23</td>
+<td>30 / 27 / 23</td>
+</tr>
+<tr>
+<td>高速内存容量（GB）</td>
+<td>128 / 112</td>
+<td>144 / 96</td>
+</tr>
+<tr>
+<td>高速内存带宽（TB/s）</td>
+<td>1.6 / 1.4</td>
+<td>4</td>
+</tr>
+<tr>
+<td>芯片级 L2 Cache 容量（MB）</td>
+<td>128 / 112</td>
+<td>128</td>
+</tr>
+<tr>
+<td>Unified Bus 芯片级聚合带宽（双向）</td>
+<td>2016 GB/s</td>
+<td>2016 GB/s</td>
+</tr>
+</tbody>
+</table>
+<p>表中的峰值算力按计算单元和 dtype 区分。估 MatMul 的理论上限时，使用对应 dtype 的 <strong>Cube</strong> 峰值。高速内存带宽用于估算本卡访存，Unified Bus 聚合带宽用于理解设备互联能力。实际运行还取决于参与的核、出框端口、链路拓扑和算子实现。某个 dtype 能否用于具体算子，还要同时核对 CANN、算子和 PyPTO-Pro 的支持范围。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 3-1、§4.6</a> · <a href="https://www.hiascend.com/productbulletins/detail/830">昇腾 CANN 9.2.0 发布公告</a></p>
+<h3 id="ch02-12-拿到一个规格先算什么">1.2 拿到一个规格，先算什么</h3>
+<p>以 FP16 的 <code>4096 × 4096 × 4096</code> MatMul 为例，按一次乘加计两个浮点操作，计算量约 <code>137.44 GFLOP</code>。以 432 TFLOPS Cube 峰值粗算，计算时间下界约 <code>0.318 ms</code>。如果两个输入和一个输出均为 FP16，理想情况下各读写一次共 <code>96 MiB</code>，以 1.6 TB/s 高速内存带宽粗算，访存下界约 <code>0.063 ms</code>。这两个下界分别用于判断计算和访存压力。真实数据重复搬运、类型转换、核利用率和同步等待会改变耗时。跨卡阶段再按实际发送的有效字节和可用链路估算。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 3-1</a></p>
+<h2 id="ch02-2-单卡内部tensor-怎样进入计算核">2. 单卡内部，Tensor 怎样进入计算核</h2>
+<p>对 PyPTO-Pro 开发者，<strong>GM（Global Memory）</strong> 是设备全局内存的编程视图，算子的输入、输出和工作空间通常从这里访问。<strong>片上 Buffer</strong> 是靠近计算或搬运单元的存储，Kernel 把当前要处理的 Tile 放进去。L2 Cache 位于设备全局内存访问路径上，影响访问局部性和有效带宽。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a> · <a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.3</a></p>
+<p><img src="assets/ascend950-single-device-path.svg" alt="Ascend 950 单卡数据通路。Cube 从 GM 经 L1、L0A 和 L0B 取数，将累加结果写入 L0C，再写回 GM。Vector 将数据从 GM 搬到 Unified Buffer，可直接处理 Tile，也可进入矢量寄存器计算，再写回 GM。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>单元</th>
+<th>做什么</th>
+<th>对算子设计的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>AIC / Cube</strong></td>
+<td>处理矩阵乘加。典型路径是 GM → L1 → L0A/L0B → Cube → L0C → GM。</td>
+<td><code>M/N</code> 块决定产出，<code>K</code> 块决定每轮输入和累加。写回前要确认对应的部分积已累齐。</td>
+</tr>
+<tr>
+<td><strong>AIV / Vector</strong></td>
+<td>做逐元素、归约、格式处理等矢量或线程计算。典型路径经片上 Unified Buffer，Reg 计算还会使用矢量寄存器。</td>
+<td>Tile、临时 Buffer 和部分通信编排可能同时占用 AIV 资源。</td>
+</tr>
+<tr>
+<td><strong>搬运单元</strong></td>
+<td>搬运 GM 与片上 Buffer、或不同片上空间之间的数据。MTE 和 FIX 用于对应方向的搬入、搬出。</td>
+<td>搬运和计算能交叠的前提是数据依赖已表达，相关通路和缓冲有余量。</td>
+</tr>
+<tr>
+<td><strong>AI CPU</strong></td>
+<td>在设备侧执行需要 CPU 式控制的任务，例如元数据规划，也可承担特定通信路径中的调度。</td>
+<td>明确其产出何时供 AI Core 或通信任务使用。Host CPU 通过运行时准备与下发任务。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ch02-21-哪个-buffer-放什么">2.1 哪个 Buffer 放什么</h3>
+<p>下表按白皮书表 4-2 的 <strong>per AI Core</strong> 口径列出片上 Buffer 容量，用途按 PyPTO-Pro 的典型编程路径说明。Kernel 的分配预算要读目标平台各执行域的可用配置。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 4-2</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a></p>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>白皮书规格</th>
+<th>在算子里怎样用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GM / 高速内存</td>
+<td>容量与带宽见型号表。</td>
+<td>保存模型输入、权重、输出、工作空间及通信载荷。对同一块数据重复读写会增加 GM 流量。</td>
+</tr>
+<tr>
+<td>L2 Cache</td>
+<td>芯片级最高 128 MB，Cache Line 512 B。</td>
+<td>受访问局部性及多个核的并发访问影响。地址、长度和布局的对齐分别按对应搬运和通信 API 查。</td>
+</tr>
+<tr>
+<td>L1 Buffer</td>
+<td>512 KB</td>
+<td>通常暂存 Cube 侧矩阵输入，便于从 GM 分批搬入、按后续 <code>K</code> 块或输出范围复用。</td>
+</tr>
+<tr>
+<td>L0A / L0B</td>
+<td>各 64 KB</td>
+<td>放当前参与 Cube 计算的两个矩阵 Tile，分别使用各自的存储预算。</td>
+</tr>
+<tr>
+<td>L0C</td>
+<td>256 KB</td>
+<td>存放 Cube 累加结果。用 FP32 或其他累加类型时，按累加 dtype 计算容量。</td>
+</tr>
+<tr>
+<td>Unified Buffer</td>
+<td>512 KB</td>
+<td>用于 AIV 的 Tile、Reg 输入和输出。采用 AIV 通信时还可能放通信描述符、临时状态或中转数据。</td>
+</tr>
+</tbody>
+</table>
+<p>写 Kernel 时，按目标设备、执行域和编译工具查询可用空间，再按照 Tile 的布局、对齐和复用规则分配。尤其要确认缓冲区大小采用的单位、计量对象和预留空间。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">PyPTO-Pro Cube 计算与存储布局</a></p>
+<h3 id="ch02-22-数据搬运怎样影响-tiling-和重叠">2.2 数据搬运怎样影响 Tiling 和重叠</h3>
+<ol>
+<li><strong>先把每级存储单独算账。</strong> 一个 <code>128 × 128</code> FP16 Tile 裸数据为 32 KiB。为了交叠搬入和计算，若在 L0A 给当前、下一轮各留一份，共 64 KiB，已经把这个例子的 L0A 标称容量用满。布局填充、对齐和同一空间内的其他 Tile 还需单独计入。一个 <code>128 × 128</code> FP32 输出累加 Tile 则占 64 KiB，应计在 L0C。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 4-2</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">PyPTO-Pro Cube 计算与存储布局</a></li>
+<li><strong>区分 Cube 与 Vector 的搬运。</strong> Cube 路径通常由 MTE2 从 GM 到 L1，MTE1 从 L1 到 L0A/L0B，FIX 负责结果搬出。Vector 侧常由 MTE2 把 GM 搬入 Unified Buffer，由 MTE3 写回，Reg 计算还要在片上 Buffer 和寄存器间搬运。跨 Cube/Vector 的后处理需根据版本支持的路径决定走本卡 GM 还是片上 Buffer。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_vector_fusion.html">PyPTO-Pro Cube 与 Vector 融合</a></li>
+<li><strong>把竞争资源和同步分别检查。</strong> 不同流水可以在依赖满足时并行，例如处理当前 Tile 的同时预取下一块。即使计算和通信由不同单元发起，双方仍可能同时访问 GM 或占用相同的 AIV 与片上 Buffer。评估收益时既要看完成顺序，也要看并行阶段是否把某个共享资源用满。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 通信抽象硬件架构</a></li>
+</ol>
+<p><strong>两个 UB 要看全称。</strong> 单卡片上数据搬运里说的 <strong>Unified Buffer</strong> 是片上 Buffer。跨卡拓扑和链路里说的 <strong>Unified Bus</strong> 是设备间互联。通信里的 <strong>UB Memory</strong> 则是通过 Unified Bus 访问远端内存的一种方式。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/SIMD/abstract_hardware_architecture.html">PyPTO-Pro SIMD 抽象硬件架构</a> · <a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0002.html">华为云 Atlas 950 SuperPoD 介绍</a></p>
+<h2 id="ch02-3-卡之间怎么连接数据怎么传">3. 卡之间怎么连接，数据怎么传</h2>
+<h3 id="ch02-31-芯片内单机内和跨机拓扑">3.1 芯片内、单机内和跨机拓扑</h3>
+<ul>
+<li><strong>封装内互联</strong>连接同一芯片中的 Die 与内存子系统。它属于单芯片架构的一部分。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§3</a></li>
+<li><strong>单机内互联</strong>取决于整机布线和设备间路径。同一台服务器内，某些卡可经 Unified Bus 直连，另一些组合要走系统路径。通信组定义参与者，拓扑说明这些参与者之间实际走哪条路。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 组网结构</a> · <a href="https://www.hiascend.com/doc_center/source/zh/HDK/2610/A3/A3npu/npusmia3_0072.html">npu-smi 拓扑查询</a></li>
+<li><strong>跨机与超节点互联</strong>需要匹配部署设备、交换网络、链路与运行时。华为云公布了 Atlas 950 SuperPoD 的组网示例，可以用来理解跨节点连接和交换层。具体机器的实际连线、开放端口和通信库可用范围按部署核对。<a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 组网拓扑</a></li>
+</ul>
+<p><strong>拓扑决定路径。</strong> Full Mesh 表示这一层里参与设备可直接互连。Clos 通过分层交换网络扩展设备规模，实际路径会经过相应交换层。设备同在一个作业、同一机柜或同一个超节点，仍要看 rank 映射、实际端口和交换路径。白皮书给出的最高 8192 卡互联能力是架构组网上限，部署的服务器和网络按具体系统规格核对。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.6–4.7</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 组网结构</a></p>
+<h3 id="ch02-32-什么是网络-layer">3.2 什么是网络 Layer</h3>
+<p>读组网图时，<strong>网络 Layer（或 Tier）就是按连接角色划分的一层</strong>。最靠近计算设备的一层负责接入，上一层把多个接入区域连起来。划层后，就能沿路径看出两端在哪一级相遇、会经过哪些交换设备，以及哪些流量会共用上行链路。比如两个端点挂在同一台 Leaf 上，数据可以在这台交换机内转发。挂在不同 Leaf 上时，数据通常要先上 Spine，再下到对端的 Leaf。<a href="https://www.rfc-editor.org/rfc/rfc7938.html#section-3.2">IETF RFC 7938 §3.2</a></p>
+<p><strong>Layer、跳数、平面各数一件事。</strong> Layer 数交换设备的层级。跳数沿一条实际路径数转发过程。同一层可以在路径上出现两次，例如从一台 Leaf 上行、从另一台 Leaf 下行。平面（Plane）是并列的一组链路和交换设备，可以有多套平面使用同样的层级结构。OSI 中的 L1／L2 按协议处理功能划分，分别是物理层和数据链路层。看到编号时，先确认它出自组网图、协议栈还是通信库接口。<a href="https://www.rfc-editor.org/rfc/rfc7938.html#section-3.2">IETF RFC 7938 §3.2</a> · <a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 组网拓扑</a></p>
+<h3 id="ch02-33-atlas-950-superpod-的灵衢交换层">3.3 Atlas 950 SuperPoD 的灵衢交换层</h3>
+<p><strong>SuperPoD（超节点）描述设备被组织到哪个系统范围，Clos 描述交换设备怎样连线。</strong> 在华为云公开的 Atlas 950 方案中，超节点内部用灵衢（Unified Bus）连接计算柜，参数面使用 Spine–Leaf。下图分别画出这两套连接中的交换设备和一条可走的数据路径。<a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 组网拓扑</a></p>
+<p><img src="assets/ascend950-network-layers.svg" alt="两套交换层示意。左图以 Atlas 950 SuperPoD 的一个灵衢平面为例，源 NPU 经本柜 L1、一个 L2 和目标柜 L1 到达目标 NPU。右图中每台 Leaf 接入两台 Spine，示例路径从左侧终端上行至一台 Spine，再经右侧 Leaf 到达另一端。" decoding="async" /></p>
+<p>华为云 ModelArts 公布了 <strong>64、256、512、1024 个 NPU 模组</strong>等规模。以 <strong>1024 模组</strong>为例，系统有 16 个计算柜，每柜 64 个 NPU 模组，以及 2 个独立的灵衢互联柜。<a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 组网拓扑</a></p>
+<table>
+<thead>
+<tr>
+<th>物理交换层</th>
+<th>设备放在哪里</th>
+<th>连接什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>L1</strong></td>
+<td>每个计算柜内的灵衢互联刀片</td>
+<td>连接本柜的计算设备，并把本柜的链路上联到 L2。</td>
+</tr>
+<tr>
+<td><strong>L2</strong></td>
+<td>专用互联柜中的灵衢互联设备</td>
+<td>把不同计算柜接到同一个灵衢平面。1024 模组配置合计 16 台 L2 互联设备，每个互联柜 8 台。</td>
+</tr>
+</tbody>
+</table>
+<p>1024 模组配置有 <strong>8 个并列的 L1–L2 超平面</strong>。每个计算柜接入全部 8 个平面，每个平面使用 2 台 L2 互联设备。图左高亮了一条同一平面内的跨柜路径 <code>源 NPU → 源柜 L1 → L2 → 目标柜 L1 → 目标 NPU</code>。查看这段通信的上限时，沿着这条路径核对参与的物理端口和链路。只涉及单柜时，查看实际柜内拓扑即可。<a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 组网拓扑</a></p>
+<p>如果通信跨越两个 SuperPoD，继续查看超节点间网络。Ascend C 公布的 950PR／950DT 组网示例给出了经以太网承载的 UBoE 和外置 DPU 提供的 RoCE 两种跨超节点路径，实际可用路径取决于部署。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 组网结构</a></p>
+<h3 id="ch02-34-clos-的-leafspine-和扩展层">3.4 Clos 的 Leaf、Spine 和扩展层</h3>
+<p>在图右这种<strong>两层折叠 Clos</strong> 中，**Leaf（叶交换机）**向下接计算节点等终端，每台 Leaf 向上连接各台 <strong>Spine（脊交换机）</strong>。Spine 将不同 Leaf 的流量互通。两个终端分属不同 Leaf 时，路径形如 <code>终端 A → Leaf A → 一台 Spine → Leaf B → 终端 B</code>。这条路径经过三个交换位置（Leaf、Spine、Leaf），物理上有两层交换设备。RFC 7938 因此将它称为 <strong>3-stage folded Clos</strong>，并在自己的编号中把 Spine 称为 Tier 1，把 Leaf 称为 Tier 2。<a href="https://www.rfc-editor.org/rfc/rfc7938.html#section-3.2">IETF RFC 7938 §3.2.1</a></p>
+<p>规模增大后，可以在多个 Leaf–Spine 组上方再加一层 <strong>Super-Spine（上层骨干交换机）</strong>。此时有三层交换设备，典型跨组路径依次经过 Leaf、Spine、Super-Spine、Spine、Leaf。实际部署的层数、冗余和带宽要看具体拓扑。以 Atlas 950 的参数面为例，华为云的无阻塞组网方案要求每台 Leaf 的上行总带宽至少等于下行总带宽，并且到各台 Spine 的链路数量相同。<a href="https://www.rfc-editor.org/rfc/rfc7938.html#section-3.2">IETF RFC 7938 §3.2.3</a> · <a href="https://www.rfc-editor.org/rfc/rfc9692.html">IETF RFC 9692</a> · <a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0003.html">华为云 Atlas 950 SuperPoD 参数面组网</a></p>
+<h3 id="ch02-35-通信库里的-netlayer">3.5 通信库里的 netLayer</h3>
+<p><strong>HCCL 的 <code>netLayer</code> 是当前通信域中 rank graph 的逻辑编号。</strong> 一层可以包含多个拓扑实例，例如不同服务器各有自己的局部互联实例。每个实例由一组 rank 及其连接组成。一条跨柜的逻辑连接，在物理上可以经过源柜 L1、L2 和目标柜 L1。HCOMM 的公开两卡 Clos 测试就把两卡到交换网络的连接都配置在 <code>net_layer: 0</code>，拓扑类型写为 <code>CLOS</code>。解读日志时要一起看<strong>通信域、layer 编号、拓扑类型和通信对端</strong>。<a href="https://github.com/hicann/hcomm/blob/master/docs/zh/comm_op_dev_guide/aiv_comm_op_dev/query_topo.md">HCCL 通信算子拓扑查询</a> · <a href="https://github.com/hicann/hcomm/blob/master/test/legacy/st/algorithm/testcase/function_ut_testcase/common_files/2p_clos_topo/topo.json">HCOMM 两卡 Clos 测试配置</a></p>
+<p>以 HCOMM 公开仿真工具的 <strong>server 形态默认配置</strong>为例，<code>layer 0</code> 按本地 server 划分实例，<code>layer 1</code> 按 SuperPoD 划分，<code>layer 2</code> 及更高编号使用集群范围。工具还支持按板内直连或机框交换来划分本地实例。这里的默认配置可以帮助理解由近到远的范围，生产环境里以实际通信域的查询结果为准。<a href="https://github.com/hicann/hcomm/blob/master/test/hccl_vm/README.md">HCOMM 拓扑建模文档</a></p>
+<p>拿到通信域句柄 <code>comm</code> 后，先用 <code>HcclRankGraphGetLayers</code> 查当前 rank 出现在哪些层，再用 <code>HcclRankGraphGetRanksByLayer</code> 和 <code>HcclRankGraphGetTopoTypeByLayer</code> 查所属实例的成员和拓扑类型。需要确认两个 rank 的连接时，给 <code>HcclRankGraphGetLinks</code> 传入 layer 编号、源 rank 和目的 rank，查看返回的连接列表与协议。评估通算融合时，先找出到对端的可用连接，再核对通信接口支持哪些协议，最后按实际端口和路径估算通信时间。<a href="https://github.com/hicann/hcomm/blob/master/docs/zh/comm_op_dev_guide/aiv_comm_op_dev/query_topo.md">HCCL 通信算子拓扑查询</a> · <a href="https://github.com/hicann/hcomm/blob/master/docs/zh/api_ref/comm_opdev/control_plane_api/topo_info_query/HcclRankGraphGetLinks.md">HcclRankGraphGetLinks</a></p>
+<h3 id="ch02-36-portlane-与带宽怎样读">3.6 Port、Lane 与带宽怎样读</h3>
+<p>白皮书的完整 UB 配置列出 72 条最高 112 Gb/s 的 HiLink，组成 18 个 x4 Port，并列出 2016 GB/s 的芯片级双向聚合带宽。这个数字可以按完整配置写成 <code>72 × 112 ÷ 8 × 2</code>，除以 8 是把 bit/s 换成 byte/s，乘 2 是合计两个方向。端口可采用较少 Lane，板卡也会按产品设计复用部分端口给 PCIe 或 UBoE。实际可用端口、协商速率和路径应看查询结果。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》表 3-1、§4.6</a></p>
+<p>UB 是芯片提供的互联协议和通路，<strong>UBoE</strong> 将 UB 协议扩展到以太网交换环境，<strong>RoCE</strong> 则在以太网上承载 RDMA。相同的以太网速率可以对应不同的协议栈、端点地址和驱动工具。确认部署所用网络之后，才能选对应的链路查询方法。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.6.2</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 组网与 RoCE 说明</a></p>
+<h3 id="ch02-37-跨卡内存访问方式">3.7 跨卡内存访问方式</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>作用</th>
+<th>写算子时要核对什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UB Memory</strong></td>
+<td>提供 Load/Store 等内存语义，通过映射后的地址访问对端内存。</td>
+<td>目标内存是否按接口要求注册，设备侧地址可以传给哪些操作，写后何时可读。</td>
+</tr>
+<tr>
+<td><strong>URMA（Unified Remote Memory Access）</strong></td>
+<td>提供异步远端内存访问。通信请求进入队列，完成语义和通知由对应接口定义。</td>
+<td>使用的端点、传输资源、方向与完成约定。底层支持范围和上层 API 逐级核对。</td>
+</tr>
+<tr>
+<td><strong>RDMA / RoCE</strong></td>
+<td>RDMA 是远端直接内存访问机制。RoCE 是在以太网上承载 RDMA 的一种方式。</td>
+<td>实际链路和协议是否匹配，目标设备、CANN 和通信接口是否支持该路径。</td>
+</tr>
+</tbody>
+</table>
+<p>读一条通信能力描述时，分别找出<strong>连得上</strong>、<strong>能传什么</strong>、<strong>谁能发起</strong>三个条件。比如同组卡有 UB 链路，还要核对当前通信接口能否在该拓扑建立资源，并按所用方式访问注册过的内存。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.6</a> · <a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0002.html">华为云 Atlas 950 SuperPoD 介绍</a> · <a href="https://github.com/hicann/asc-comm">Ascend C 通信开发官方仓库</a></p>
+<p><strong>UB Memory</strong> 从 Core 侧按对端映射地址发起 Load、Store 或相应的原子操作。<strong>URMA</strong> 把异步访问请求交给通信队列，白皮书用 SQE 表示提交描述，用 CQE 表示完成记录。开放给算子的 API 可以进一步封装队列和完成对象。端点标识负责找到通信端点，窗口或内存注册信息负责描述对端允许访问的数据范围。驱动侧查到端点以后，软件仍需按接口建立通信资源。白皮书还列出 URMA 的 RTP 与 CTP 模式，两者的端到端可靠重传能力不同。实际选用的传输层以及完成、可见性和写后通知的保证以对应部署和接口为准。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.6.1、§4.6.3</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 分布式通信架构</a></p>
+<h2 id="ch02-4-谁来发起和执行通信">4. 谁来发起和执行通信</h2>
+<p><strong>Host 负责准备工作，设备侧按所选路径推进通信。</strong> Host 可以创建通信组、注册内存、交换必要信息和下发任务。实际的数据搬运、归约和通知由所选后端及设备单元处理。<a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 通信能力公告</a> · <a href="https://github.com/hicann/asc-comm">Ascend C 通信开发官方仓库</a></p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>具体分工</th>
+<th>对通算融合的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>AIV 发起</strong></td>
+<td>AIV 在 Kernel 中按接口提交设备侧通信，或执行数据处理逻辑。Ascend C AIN 示例展示了从 AIV 发起单边 Get。</td>
+<td>队列型路径的载荷可以在本端和对端 GM 之间传输。采用内存语义时也有 AIV 片上 Buffer 与远端 GM 之间的路径。需核算 AIV、片上 Buffer 和本端访存。</td>
+</tr>
+<tr>
+<td><strong>CCU（Collective Communication Unit）</strong></td>
+<td>专用通信单元。任务从 CCU Management 的入口提交，CCU Agent 使用内部 Buffer 暂存数据，可用 Reduce Unit 参与归约。</td>
+<td>可以把支持的搬运、同步与归约交给专用单元，也可以在 CCU 内部保留部分中间数据。融合仍需把归约结果按正确顺序交给模型计算。</td>
+</tr>
+<tr>
+<td><strong>AI CPU + TS</strong></td>
+<td>AI CPU Kernel 组织通信任务。在 Ascend C 的这条路径中，设备侧 STARS 调度 AI CPU Kernel 和队列中的任务，由相应执行器搬运 GM 数据。</td>
+<td>控制逻辑与实际数据搬运分属不同环节。查耗时时要分辨等待在任务提交、队列调度、链路还是计算消费。</td>
+</tr>
+<tr>
+<td><strong>Host 侧库调用</strong></td>
+<td>应用通过 HCCL 等接口提交通信，库选择适用执行路径。</td>
+<td>可以用作集合通信基线，也可以由框架安排与独立计算重叠。</td>
+</tr>
+</tbody>
+</table>
+<p>可结合 Ascend C 的公开文档与样例，核对各条路径的资源准备、任务提交和执行分工。<a href="https://public-download.obs.cn-east-2.myhuaweicloud.com/ascend/%E6%98%87%E8%85%BE950%20NPU%E6%9E%B6%E6%9E%84%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf">华为《昇腾 950 NPU 架构白皮书》§4.6.4</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 通信引擎与数据通路</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/README.md">AIN + Blaze 样例</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/ccu/README.md">CCU 样例</a></p>
+<h3 id="ch02-41-一次跨卡传输怎么交给计算">4.1 一次跨卡传输怎么交给计算</h3>
+<p>以设备侧单边 Get 为例。Host 先按通信接口建立通信组并注册供对端访问的内存，必要时通过对称窗口得到各 rank 中相同逻辑布局的区域。接收方 AIV 发起 Get，把远端的一块数据搬到本卡目标缓冲。传输满足完成和可见性条件后，接收侧通知本卡消费方，AIC 再从本地 GM 或对应片上路径取数计算。<strong>跨卡传输完成</strong>和<strong>本卡 Cube 可以消费</strong>是两条需要衔接的依赖。<a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 AIN 与对称窗口说明</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/ain_blaze_agmm_flow.md">AIN + Blaze 的执行与同步说明</a></p>
+<p><img src="assets/ascend950-device-get-path.svg" alt="Ascend 950 设备侧 Get 示意图。目标 rank 的 AIV 发起请求，数据从源 rank 的 GM 传回目标 rank 的 GM。目标侧确认可读后再通知 AIC 消费。" decoding="async" /></p>
+<h3 id="ch02-42-硬件能力怎样映射到软件接口">4.2 硬件能力怎样映射到软件接口</h3>
+<table>
+<thead>
+<tr>
+<th>核对层次</th>
+<th>问题</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>芯片与互联</td>
+<td>有没有相应执行单元和可达路径。</td>
+<td>950 芯片提供 UB 互联与 CCU，服务器部署决定实际连了哪些端口。</td>
+</tr>
+<tr>
+<td>驱动、CANN 和通信库</td>
+<td>能否为这组 rank 建立所需地址、窗口或通道，接口提供什么操作。</td>
+<td>CANN 9.2.0 公告列出 950PR/DT 的 HCCL 对称内存及 CCU 资源申请能力，Ascend C AIN 示例以单边 Get 组织数据搬运。</td>
+</tr>
+<tr>
+<td>PyPTO-Pro 和具体算子</td>
+<td>当前版本的 DSL 暴露哪些入口，编译器和运行时怎样承接，哪些形状已验证。</td>
+<td>根据目标安装包核对适用的 Window、搬运、完成和通知 API，再验证设备型号、拓扑及算子结果。</td>
+</tr>
+</tbody>
+</table>
+<p>对称窗口、端点和通知各自负责数据范围、通信对象和先后关系。三者都符合接口契约后，设备侧计算才可安全使用远端数据。第 03 章接到 Pro 的计算与编译链路，第 04 章再展开设备侧通信编程与同步语义。<a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 发布公告</a> · <a href="https://github.com/hicann/pypto/blob/master/python/pypto_pro/language/distribute.py">PyPTO-Pro 分布式接口源码</a></p>
+<h2 id="ch02-5-根据拓扑选择设备和比较带宽">5. 根据拓扑选择设备和比较带宽</h2>
+<h3 id="ch02-51-先确认算子所需的互联">5.1 先确认算子所需的互联</h3>
+<p>假设一台服务器中的设备分成两个直连组，组内走 Unified Bus，跨组走 SYS。一个需要 UB 直连的两卡算子可以从同一组选择设备。跨组设备之间是否也能完成通信，取决于通信后端、传输协议和算子实现。读设备拓扑时，先用实际运行的 device 映射定位源和目的，再查两者之间的路径类型。<a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 组网与通信通路</a> · <a href="https://www.hiascend.com/doc_center/source/zh/HDK/2610/A3/A3npu/npusmia3_0072.html">npu-smi 拓扑查询</a></p>
+<p><img src="assets/ascend950-topology-example.svg" alt="单机拓扑示意。设备 A0 和 A1 位于直连组 A，设备 B0 和 B1 位于直连组 B。每组内走 Unified Bus，这个示例的跨组路径为 SYS。" decoding="async" /></p>
+<h3 id="ch02-52-为什么标称带宽设备配对与实测要一起看">5.2 为什么标称带宽、设备配对与实测要一起看</h3>
+<p>要比较图中的组内与跨组路径，可以用同一通信后端、相同数据类型、消息大小和卡数测同一个原语。记录两次使用的设备和拓扑，再按同一个有效字节口径换算带宽。<a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">CANN HCCL Test 官方工具说明</a></p>
+<table>
+<thead>
+<tr>
+<th>读到的数字</th>
+<th>先确认的口径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>芯片互联标称带宽</td>
+<td>是单芯片、单端口还是整套系统。双向聚合和单方向速率要分别记。</td>
+</tr>
+<tr>
+<td>集合通信或传输实测</td>
+<td>是哪种原语和数据量，经哪几张卡、哪个组及什么协议，带宽按哪份有效字节量折算。</td>
+</tr>
+<tr>
+<td>计算峰值、GM 带宽和片上容量</td>
+<td>分别核对计算 dtype、型号配置、使用的存储层级与每个核可用的空间。</td>
+</tr>
+</tbody>
+</table>
+<p>对 AllReduce，按张量大小除以耗时得到的算法带宽与按通信模型换算的总线带宽有各自的计算口径。比较报告时，核对工具给出的字段含义，同时记录原语、消息大小、卡组、算法或后端和测试工具。第 06 章将进一步说明算子性能采集方法。<a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">CANN HCCL Test 官方工具说明</a></p>
+<h2 id="ch02-6-通信硬件查询手册">6. 通信硬件查询手册</h2>
+<h3 id="ch02-61-查设备型号编号与路径">6.1 查设备型号、编号与路径</h3>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>看哪些输出</th>
+<th>用来回答什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>npu-smi info</code>、<code>npu-smi info -l</code></td>
+<td>驱动或工具版本、NPU 列表、设备概况和健康状态。</td>
+<td>当前机器发现了什么设备，设备处于什么状态。</td>
+</tr>
+<tr>
+<td><code>npu-smi info -m</code></td>
+<td><code>NPU ID</code>、<code>Chip ID</code>、<code>Chip Logic ID</code>，以及可用时的 Bus ID。</td>
+<td>建立硬件查询 ID 和运行时 Device 的映射。</td>
+</tr>
+<tr>
+<td><code>npu-smi info -t board -i &quot;$npu_id&quot;</code></td>
+<td><code>Chip Name</code>、<code>NPU Name</code>。</td>
+<td>950PR/DT 的具体型号配置。<code>-i</code> 填 <code>info -l</code> 查出的 NPU ID。</td>
+</tr>
+<tr>
+<td><code>npu-smi info -t topo</code></td>
+<td>Device 对的路径矩阵、CPU/NUMA 亲和性和工具给出的图例。</td>
+<td>两张卡实际走 UB 还是经 SYS 等路径，是否符合两卡算子的拓扑要求。</td>
+</tr>
+</tbody>
+</table>
+<p>先从应用启动日志或资源分配记录确认实际使用的逻辑 Device，在 <code>info -m</code> 中查对应的 NPU ID 和 Chip ID。HCCL 的单机通信域接口使用 Device 逻辑 ID。设备管理命令的 <code>-i</code> 常用 NPU ID，带 <code>-c</code> 的命令还要按 <code>info -m</code> 选择 Chip ID。rank 是通信域内的顺序编号，应另记一列。容器或可见设备配置可能改变编号视图，应在与算子相同的运行环境里记录映射。<a href="https://www.hiascend.com/en-sg/document/detail/en/CANNCommunityEdition/920/programug/Ascendcopdevg/docs/en/guide/programming_guide/compilation_and_execution/operator_compilation/ai_core_operator_compilation.md">昇腾 950PR/DT 芯片型号查询</a> · <a href="https://github.com/Ascend/agent-skills/blob/master/skills/npu-smi/references/device-queries.md">昇腾 npu-smi 设备查询参考</a> · <a href="https://www.hiascend.com/doc_center/source/zh/HDK/2610/A3/A3npu/npusmia3_0072.html">npu-smi 拓扑查询</a> · <a href="https://github.com/hicann/hcomm/blob/master/docs/zh/api_ref/comm_mgr_c/HcclCommInitAll.md">HCCL Device 逻辑 ID 说明</a></p>
+<p>在能访问目标 NPU 的节点或作业环境中，可以先执行以下只读查询。</p>
+<pre><code class="language-bash">npu-smi info
+npu-smi info -l
+npu-smi info -m
+npu-smi info -t topo
+</code></pre>
+<p>保存 <code>topo</code> 的原始图例，再按设备映射读矩阵的行和列。例如 <code>SYS</code> 表示经过 PCIe 与 NUMA 的系统路径。<a href="https://www.hiascend.com/doc_center/source/zh/HDK/2610/A3/A3npu/npusmia3_0072.html">npu-smi 拓扑图例</a></p>
+<h3 id="ch02-62-查-ub-port-的状态与速率">6.2 查 UB Port 的状态与速率</h3>
+<p>下面的驱动命令由 vLLM Ascend 的 <strong>950DT</strong> 安装指南列出。<code>device_id</code> 填当前任务要查的 Device ID，<code>udie</code> 和 <code>port</code> 从第一条命令回显中选。同一产品不同驱动包可能开放不同查询项，950PR 上按已安装驱动的帮助和配套文档核对。以下片段放在设备任务内部执行。<a href="https://docs.vllm.ai/projects/ascend/en/main/getting_started/installation.html">vLLM Ascend 950DT 网络检查</a> · <a href="https://support.huaweicloud.com/trouble-modelarts/modelarts_13_0292.html">华为云 UB 端口故障定位</a></p>
+<pre><code class="language-bash">hccn_tool -g -dev_info -i &quot;$device_id&quot;
+hccn_tool -g -link -i &quot;$device_id&quot; -u &quot;$udie&quot; -p &quot;$port&quot;
+hccn_tool -g -version -i &quot;$device_id&quot;
+</code></pre>
+<ul>
+<li><code>-dev_info</code> 用来看 UDie、Port、速率和 Link 状态，先确认目标组网实际使用哪些端口。</li>
+<li><code>-link</code> 查一个指定 UDie/Port 的状态。与对端相应端口和布线记录一起看。未接入当前组网的端口和预期工作但 <code>DOWN</code> 的端口需要按设计区分。</li>
+<li><code>-version</code> 记录 <code>hccn_tool</code> 回显的版本。需要复现时把它与 <code>npu-smi info</code> 及完整的 <code>dev_info</code> 回显一起保留。</li>
+</ul>
+<h3 id="ch02-63-查-ub-端点和跨机组网">6.3 查 UB 端点和跨机组网</h3>
+<p>950DT 的 UB 部署可以查 <strong>EID（Endpoint ID）</strong>。EID 是 UB 端点标识。一次跨机任务中在两端分别查询，将端点、Device 和任务 rank 的对应关系留在日志中。<a href="https://docs.vllm.ai/projects/ascend/en/main/getting_started/installation.html">vLLM Ascend 950DT EID 和 UB 组网</a></p>
+<pre><code class="language-bash">urma_admin show
+urma_admin show topo
+</code></pre>
+<p><code>show</code> 用于查看 EID 和端点状态，关注部署预期使用的 <code>ACTIVE</code> 条目。<code>show topo</code> 查看 UB 组网。若交换路径或预期 EID 缺失，可先按本机部署核对端点和组网配置。vLLM Ascend 的 950DT 部署示例涉及 <code>/etc/hixlep</code>、<code>/lib/route.conf</code> 和 <code>/etc/hccl_rootinfo.json</code>，文件位置和生成方式随部署方案确认。端口状态、EID 和拓扑各自提供一层证据，分布式程序成功建域与完成通信需要结合任务日志判断。<a href="https://docs.vllm.ai/projects/ascend/en/main/getting_started/installation.html">vLLM Ascend 950DT 预检和拓扑说明</a></p>
+<h3 id="ch02-64-查-ub-的物理信号质量">6.4 查 UB 的物理信号质量</h3>
+<p>部署已安装支持 UB 的 MindCluster Toolbox 时，可以用 <code>ascend-dmi</code> 查询选定 Device 的 UB 信号质量。<code>device_a</code> 和 <code>device_b</code> 使用工具文档定义的 Device 逻辑 ID，并从本次任务实际分配中选择。输出按 Macro Port、Lane 检查 SNR，阈值与未建链的解释按相应产品文档核对。<a href="https://www.hiascend.com/doc_center/source/zh/mindcluster/2610/toolbox/toolboxug/toolboxug_0021.html">MindCluster 26.1 信号质量查询</a></p>
+<pre><code class="language-bash">ascend-dmi --sq --help
+ascend-dmi --sq -t ub -d &quot;$device_a,$device_b&quot;
+</code></pre>
+<h3 id="ch02-65-根据现象选第一条命令">6.5 根据现象选第一条命令</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>先查什么</th>
+<th>下一步怎么读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>设备号看起来对，算子却用了另一张卡</td>
+<td>资源分配记录、<code>npu-smi info -m</code> 与 rank 日志。</td>
+<td>把分配的 Device、运行时 Device、NPU/Chip ID 和 rank 写成同一张映射表。</td>
+</tr>
+<tr>
+<td>同一规格换一对卡后通信明显变慢</td>
+<td><code>npu-smi info -t topo</code> 和使用端口的 <code>dev_info</code>。</td>
+<td>先对照组内与跨组路径，再核对端口速率及参与的 Lane。</td>
+</tr>
+<tr>
+<td>预期使用的 UB 端口为 <code>DOWN</code> 或速率异常</td>
+<td>同时查两端的端口状态，按部署检查布线及协商速率。需要时使用 <code>ascend-dmi --sq</code>。</td>
+<td>区分端口未配、未建链、速率或 Lane 降级，再回到当次任务的通信日志。</td>
+</tr>
+<tr>
+<td>端口为 <code>UP</code>，跨机仍无法建域</td>
+<td><code>urma_admin show</code>、<code>urma_admin show topo</code> 与通信建域日志。</td>
+<td>对照两端 EID、路由、组成员和软件配置。若部署走外置 DPU 的 RoCE，按该网卡的接口与链路工具检查。</td>
+</tr>
+<tr>
+<td>通信可运行，融合后的吞吐仍不符合预期</td>
+<td>先固定同一个拓扑与规格，记录端口速率和有效通信量，再看设备侧基准和 profile。</td>
+<td>将实际带宽与模型数据量、GM 竞争、AIV 占用和同步等待关联起来。</td>
+</tr>
+</tbody>
+</table>
+<p>这些查询提供设备、端口和组网状态。算子时延及有效链路带宽要在已记录的卡组、规格和运行方式下采集，评测方法见第 06 章。<a href="https://support.huaweicloud.com/trouble-modelarts/modelarts_13_0292.html">华为云 UB 端口故障定位</a> · <a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">CANN HCCL Test 官方工具说明</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="01-通算融合基础.html"><span>通算融合基础</span></a></div><div><span>下一章</span><a href="03-PyPTO-Pro计算编程与框架实现.html"><span>PyPTO-Pro 计算编程与框架实现</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

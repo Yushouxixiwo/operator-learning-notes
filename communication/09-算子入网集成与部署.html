@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>09 算子入网集成与部署 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html" aria-current="page"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch09" aria-labelledby="ch09-title">
+  <header class="chapter-header">
+    <span class="chapter-number">09</span>
+    <h1 id="ch09-title">算子入网集成与部署</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch09-1-找到真实替换点记录原始契约">1. 找到真实替换点，记录原始契约</a></li><li><a href="#ch09-2-适配注册运行时和训练反向">2. 适配注册、运行时和训练反向</a></li><li><a href="#ch09-3-验证-eager图执行和动态-shape">3. 验证 eager、图执行和动态 shape</a></li><li><a href="#ch09-4-五级整网联调">4. 五级整网联调</a></li><li><a href="#ch09-5-发布灰度与回退">5. 发布、灰度与回退</a></li></ul>
+  </details>
+  <div class="prose"><p><a href="index.html#contents">返回知识体系大纲</a> · <a href="08-推理与训练引擎.html">上一章《推理与训练引擎》</a></p>
+<p>把一个通算融合算子接入模型，要保证<strong>替换前后每个 rank 给下一层的张量拥有相同的逻辑值和分布，在相同的执行依赖下可消费</strong>。第 06 章回答单算子是否达到交付规格，本章回答模型是否可以安全地选择它，第 10 章再测上线目标是否获益。</p>
+<h2 id="ch09-1-找到真实替换点记录原始契约">1. 找到真实替换点，记录原始契约</h2>
+<p>用已部署的模型版本采集原路径。先从模型层、前后张量和设备任务关联一次调用，再分别统计短/长 Prefill、多档 Decode 活跃序列或训练前/反向。对于支持多种模式的引擎，分开记录各模式。</p>
+<table>
+<thead>
+<tr>
+<th>范围</th>
+<th>最少记录哪些信息</th>
+<th>缺少时常见的错误</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>调用覆盖</td>
+<td>模型层、阶段、调用次数与耗时。统计有效 <code>M</code>、实际 <code>M</code>、<code>K/N</code>、dtype、layout/stride、是否转置和量化元数据。给出规格直方图，保留常见、边缘和超出能力的规格。</td>
+<td>以一条大 GEMM 替代线上以小批量为主的分布。</td>
+</tr>
+<tr>
+<td>语义契约</td>
+<td>输入输出 shape、物理布局、padding/掩码、累加精度、是否允许别名/原地写、输出所有权和保持有效的时间。</td>
+<td>数值接近，但 rank 上的输出行顺序与下游期待不一致。</td>
+</tr>
+<tr>
+<td>并行契约</td>
+<td>通信组、组内顺序、各 rank 持有的局部张量、peer 映射、通信调用顺序、非成员行为。</td>
+<td>把逻辑 rank 当物理设备号，或不同 rank 进入不同集合操作。</td>
+</tr>
+<tr>
+<td>执行契约</td>
+<td>计算和通信 stream、生产/消费依赖、通信上下文、workspace/Window 的创建和释放时机。</td>
+<td>Kernel 已提交，消费端却在远端数据可见之前读取缓冲。</td>
+</tr>
+<tr>
+<td>替换开关</td>
+<td>设备、shape、dtype、后端、拓扑、模式及并行支持范围。记录组内如何统一选择实现。</td>
+<td>单 rank 的现场异常触发独立回退，组内其他 rank 留在另一条通信路径。</td>
+</tr>
+</tbody>
+</table>
+<p>例如两卡 TP 线性层的原路径是先聚合 A，再由各 rank 计算本地权重列。候选算子要保留按组内 rank 排列的全局输入行，以及本 rank 输出列的下游所有权。如果引擎还需全量输出列，后继交换也要计入基线和新路径。<a href="07-大模型训练与推理基础.html#ch07-3-训练路径与并行通信">第 07 章并行语义</a> · <a href="11-贯穿案例与附录.html">第 11 章两卡案例</a></p>
+<h2 id="ch09-2-适配注册运行时和训练反向">2. 适配注册、运行时和训练反向</h2>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>接入动作</th>
+<th>建议证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyTorch schema 与设备分派</td>
+<td>固定 namespace、输入顺序和返回值，声明别名及修改。使用适用的 <code>torch.library</code> 或 C++ 注册路径，核对 TorchNPU 下的实际分派。</td>
+<td>可调用入口、重复导入和不支持输入的覆盖、分派日志。</td>
+</tr>
+<tr>
+<td>FakeTensor / Meta</td>
+<td>在编译、导出或 shape 推断需要时注册 Fake 实现，推导 shape、device、dtype、stride 等元数据。一致处理符号维及需要描述的动态输出。</td>
+<td>用目标编译入口检查架构约束和 fake/真实输出元数据是否对应。</td>
+</tr>
+<tr>
+<td>aclnn 桥接与 workspace</td>
+<td>若封装采用两段式 aclnn 接口，先按该算子签名查询 workspace 并获取 executor，再在目标 stream 调用执行接口。workspace、输入、输出及通信上下文在异步任务消费完成前有效。</td>
+<td>产物路径、正在加载的库、注册实现以及设备侧任务可关联，在真机上测试多轮复用。</td>
+</tr>
+<tr>
+<td>训练反向</td>
+<td>按需注册 autograd，定义保存哪些输入，计算各输入和权重的梯度，验证 dtype、梯度分片和同步语义。</td>
+<td>PyTorch 注册行为检查、梯度参考比较，多 rank 的 loss/梯度/更新测试。</td>
+</tr>
+</tbody>
+</table>
+<p><code>torch.library.opcheck</code> 检查自定义算子的注册是否满足 PyTorch 子系统的约定；数值正确性用独立参考，以及适用时的 <code>gradcheck</code> 或显式分布式梯度比较。按模型配置验证 autocast 后的输入 dtype、累加方式和低精度输出。框架注册测试通过之后，再跑实际的 NPU 执行和模型联调。<a href="https://docs.pytorch.org/tutorials/advanced/custom_ops_landing_page.html">PyTorch 自定义算子总览</a> · <a href="https://docs.pytorch.org/tutorials/advanced/python_custom_ops.html">Python 自定义算子</a> · <a href="https://docs.pytorch.org/tutorials/advanced/cpp_custom_ops.html">C++ 自定义算子</a> · <a href="05-算子开发构建与调测.html">第 05 章构建与调测</a></p>
+<h2 id="ch09-3-验证-eager图执行和动态-shape">3. 验证 eager、图执行和动态 shape</h2>
+<ul>
+<li><strong>eager</strong>。用相同输入比对原路径和新路径，先检查调用 stream、返回后何时可以读输出、通信上下文的复用和释放，再连续执行相邻两种 shape。</li>
+<li><strong>capture</strong>。按后端要求在 capture 前初始化通信组、编译及需要复用的内存。确认目标 API 的 capture 支持、设备地址与 workspace 的生命周期约定，核对多 rank 捕获到的通信顺序匹配。</li>
+<li><strong>replay</strong>。固定图 bucket 后，用不同输入执行多次，覆盖连续 replay、键值变化、长短请求交替。对不同 bucket 分开核对 padding 行、结果切片、复用范围与输入拷贝。Graph replay 的异步结果仍按消费依赖管理。</li>
+<li><strong>动态 shape</strong>。先检查有效行数、实际布局、可用 bucket、允许组合和资源上限。图未覆盖的情况可按引擎能力用已验证的 eager 或原实现；必须在进入该次通信前由全组统一选择。训练的 <code>torch.compile</code> 和推理 ACL Graph 各自使用其配置和验收记录。<a href="https://docs.vllm.ai/projects/ascend/en/main/developer_guide/Design_Documents/ACL_Graph.html">vLLM Ascend ACL Graph 设计</a> · <a href="https://docs.pytorch.org/tutorials/advanced/python_custom_ops.html">PyTorch FakeTensor 自定义算子教程</a></li>
+</ul>
+<h2 id="ch09-4-五级整网联调">4. 五级整网联调</h2>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>具体执行</th>
+<th>至少保留的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单算子</td>
+<td>独立参考验证全量数值与输出分片，覆盖支持、边界、拒绝、重复调用和多 rank 启停。</td>
+<td>第 06 章的功能、精度、设备性能与运行环境。</td>
+</tr>
+<tr>
+<td>子模块</td>
+<td>保留相邻线性层、归一化或路由，验证输出布局真的被下游接受。</td>
+<td>本地和全局比对、相邻任务 trace、索引/量化元数据。</td>
+</tr>
+<tr>
+<td>单层</td>
+<td>Attention/FFN/MoE 连同残差执行。推理可比中间张量及 logits，训练比前反向及本层权重梯度。</td>
+<td>输入 seed/数据、容差规则、最大误差和关键异常样本。</td>
+</tr>
+<tr>
+<td>多层</td>
+<td>连续层交替使用真实混合规格，覆盖多个通信组或多流，测试工作区复用、图回放及释放。</td>
+<td>峰值内存、等待位置、重复结果一致性和超时情况。</td>
+</tr>
+<tr>
+<td>完整模型</td>
+<td>推理先用固定输入比 logits 或固定策略输出，再跑采样质量、流式和长稳。训练比固定批次的 loss/梯度与更新，多步观察趋势并练习 checkpoint 恢复。</td>
+<td>整网质量、性能、错误和稳定性，以及上线前可复现的 A/B 和回退记录。</td>
+</tr>
+</tbody>
+</table>
+<p>用固定输入和采样设置能更快定位数值偏差。低精度中接近的 logits 可能改变生成序列，整网质量应使用项目规定的误差与质量评测；多 rank 的误差汇总要保留失败 rank 和对应样本。训练恢复用相同数据位置核对下一步，并检查优化器状态与学习率状态。<a href="06-算子出口标准与理论性能分析.html">第 06 章算子出口</a> · <a href="https://docs.pytorch.org/docs/stable/distributed.checkpoint.html">PyTorch Distributed Checkpoint</a></p>
+<h2 id="ch09-5-发布灰度与回退">5. 发布、灰度与回退</h2>
+<ol>
+<li><strong>冻结制品与配套。</strong> 记录镜像 digest、框架/模型/插件/CANN/TorchNPU 版本、驱动固件、算子包和摘要。核对自定义包发现顺序、注册名称和实际加载的设备产物。保留同一版本的原路径配置。</li>
+<li><strong>提前验证。</strong> 服务接流量或训练开跑前，核对每 rank 的设备可见性、组内顺序与拓扑，完成制品加载、通信组初始化和代表规格预热。已启用图执行时，验证面向实际 bucket 的捕获和回放。</li>
+<li><strong>以完整进程组灰度。</strong> 将可替换条件作为全组一致的部署配置或可协同的派发决策。显式记录所选路径、回退原因及命中比例。推理观察错误率、吞吐和尾时延；训练观察失败步、loss、峰值内存和 step time。</li>
+<li><strong>在安全边界切回。</strong> 条件在一次调用开始前判定失败时，整组选择原路径。若某 rank 已进入通信或通信状态未知，按后端的故障处理流程停新请求、退出或重建整组、排空允许排空的任务，再由全组使用原路径。训练依 checkpoint 策略恢复到可继续的状态。回退后复跑基础功能并比对流量、质量和资源。<a href="https://docs.pytorch.org/docs/stable/distributed.html">PyTorch 分布式组与关闭约定</a> · <a href="https://www.hiascend.com/productbulletins/detail/830">CANN 发布公告</a> · <a href="https://gitcode.com/cann/pypto-gym">PyPTO-Gym 官方仓库</a></li>
+</ol>
+<h3 id="ch09-两卡灰度配置记录">两卡灰度配置记录</h3>
+<p>下表对应一个最小部署单元。命令按所选引擎版本记录，替换开关使用模型集成实际实现的名称。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>填写示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>部署单元与通信</td>
+<td>单节点，两张彼此支持所选通信路径的卡。TP 组按 <code>[rank 0, rank 1]</code> 排列，登记两个进程各自的实际可见设备和映射。</td>
+</tr>
+<tr>
+<td>模型与制品</td>
+<td>填模型/权重版本与摘要、引擎及 Ascend 后端提交、镜像 digest、CANN/驱动/TorchNPU、算子包及 SHA-256，以及包的加载方式。</td>
+</tr>
+<tr>
+<td>启动和基础验证</td>
+<td>填实际启动命令、进程数与就绪检查。使用固定模型输入和两个代表 shape，观察两 rank 的所选实现、结果、超时和资源回收。</td>
+</tr>
+<tr>
+<td>路径开关</td>
+<td>基线为原设备执行路径。候选只对已通过验收的 dtype、shape、拓扑和模式开，按组生效，并标明其他规格如何处理。</td>
+</tr>
+<tr>
+<td>运行观测</td>
+<td>固定负载和采样窗口，保存各 rank 日志、模型质量、分位时延/step time、峰值内存和已验证的 Graph bucket。</td>
+</tr>
+<tr>
+<td>回退演习</td>
+<td>填关闭新流量/停止任务、组级重建或 checkpoint 恢复步骤，记录切回后健康检查与结果位置。</td>
+</tr>
+</tbody>
+</table>
+<p>例如已按官方安装指南配套 vLLM Ascend、两卡可用且模型支持 TP=2 时，可以先启动同一台机器上的 eager 基线。为 <code>MODEL_PATH</code> 填模型路径，为 <code>ASCEND_RT_VISIBLE_DEVICES</code> 填实际获分配的两个设备编号。<a href="https://docs.vllm.ai/projects/ascend/en/main/user_guide/configuration/device_selection.html">vLLM Ascend 设备选择</a> · <a href="https://docs.vllm.ai/en/stable/cli/serve/">vLLM Serve CLI</a></p>
+<pre><code class="language-bash">: &quot;${MODEL_PATH:?填模型路径}&quot; &quot;${ASCEND_RT_VISIBLE_DEVICES:?填两张实际分配的设备编号}&quot;
+export ASCEND_RT_VISIBLE_DEVICES
+vllm serve &quot;$MODEL_PATH&quot; --served-model-name qa-baseline \
+  --host 127.0.0.1 --port 8000 --tensor-parallel-size 2 --enforce-eager
+</code></pre>
+<p>服务就绪后，在同一台机器的另一个终端发一个固定请求用于基础检查。保留响应、两 rank 的加载/分派记录和实际使用的算子。部署候选时使用模型适配的实际开关，再按相同参数复测；准备图模式时另起一轮。<a href="https://docs.vllm.ai/projects/ascend/en/latest/getting_started/quick_start.html">vLLM Ascend 快速入门</a></p>
+<pre><code class="language-bash">curl -fsS http://127.0.0.1:8000/v1/completions \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;model&quot;:&quot;qa-baseline&quot;,&quot;prompt&quot;:&quot;Explain tensor parallelism.&quot;,&quot;max_tokens&quot;:8,&quot;temperature&quot;:0}'
+</code></pre>
+<p>部署能够稳定选到候选实现之后，再在受控负载下定量比较整网结果。<a href="10-整网测评与入网验收.html">第 10 章《整网测评与入网验收》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="08-推理与训练引擎.html"><span>推理与训练引擎</span></a></div><div><span>下一章</span><a href="10-整网测评与入网验收.html"><span>整网测评与入网验收</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

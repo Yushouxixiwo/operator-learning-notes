@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 283" role="img" aria-labelledby="title desc">
+  <title id="title">从算子规格走到实际交付入口</title>
+  <desc id="desc">确定接口、分片和 CPU 参考输出后，分别验证单卡计算和同卡对的通信。之后用双卡融合 Kernel 验证数据与信号，再从部署入口验证交付产物。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#426687" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #415a73; }
+    .frame { fill: #f7fafe; stroke: #d9e4ef; }
+    .card { fill: #fff; stroke: #c9d9e9; }
+    .compute { fill: #eaf7f1; stroke: #acd5c6; }
+    .comm { fill: #eaf3ff; stroke: #adc9e7; }
+    .ship { fill: #f0eafb; stroke: #ccbae6; }
+    .flow { fill: none; stroke: #426687; stroke-width: 2; marker-end: url(#arrow); }
+  </style>
+  <rect class="frame" x="1" y="1" width="1078" height="281" rx="20"/>
+  <text class="heading" x="28" y="46">通算融合算子的开发与验证</text>
+  <path class="flow" d="M242 157H267V111H299"/>
+  <path class="flow" d="M242 157H267V206H299"/>
+  <path class="flow" d="M530 111H552V157H578"/>
+  <path class="flow" d="M530 206H552V157H578"/>
+  <path class="flow" d="M771 157H806"/>
+
+  <rect class="card" x="28" y="116" width="214" height="83" rx="11"/>
+  <text class="label" x="44" y="145">规格与 CPU 参考</text>
+  <text class="detail" x="44" y="169">写清 rank 分工、边界</text>
+  <text class="detail" x="44" y="190">和输出顺序</text>
+
+  <rect class="compute" x="301" y="75" width="228" height="72" rx="11"/>
+  <text class="label" x="317" y="103">单卡计算</text>
+  <text class="detail" x="317" y="126">验证布局、累加和写回</text>
+  <rect class="comm" x="301" y="171" width="228" height="72" rx="11"/>
+  <text class="label" x="317" y="199">两卡通信</text>
+  <text class="detail" x="317" y="222">验证建域、载荷和信号</text>
+
+  <rect class="card" x="580" y="116" width="190" height="83" rx="11"/>
+  <text class="label" x="596" y="145">两卡融合</text>
+  <text class="detail" x="596" y="169">检查就绪依赖</text>
+  <text class="detail" x="596" y="190">验证多轮槽位复用</text>
+
+  <rect class="ship" x="808" y="116" width="243" height="83" rx="11"/>
+  <text class="label" x="824" y="145">通过实际入口验证</text>
+  <text class="detail" x="824" y="169">关联产物、入口和设备证据</text>
+  <text class="detail" x="824" y="190">进入功能、精度、性能验收</text>
+</svg>

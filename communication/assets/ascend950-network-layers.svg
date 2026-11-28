@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 442" role="img" aria-labelledby="title desc">
+  <title id="title">Atlas 950 SuperPoD 灵衢交换层与参数面 Clos</title>
+  <desc id="desc">左图为 Atlas 950 SuperPoD 的一个灵衢平面。两个计算柜通过本柜 L1 刀片接到同一对 L2 设备，蓝线标出 NPU A 到 NPU B 的跨柜路径。右图为两层折叠 Clos。两台 Leaf 各接入两台 Spine，紫线标出终端 A 经 Spine 1 到终端 B 的路径。</desc>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .subheading, .label, .legend, .note { font-size: 14px; fill: #445a73; }
+    .label, .node { font-weight: 700; }
+    .node { font-size: 16px; text-anchor: middle; }
+    .panel { fill: #fff; stroke: #d9e4ef; }
+    .rule { stroke: #e3eaf2; }
+    .connections { fill: none; stroke: #b3c2d4; stroke-width: 2; stroke-linecap: round; }
+    .route { fill: none; stroke-width: 3.5; stroke-linecap: round; }
+    .blue-route { stroke: #2365ac; }
+    .purple-route { stroke: #7147ac; }
+    .blue-node { fill: #eaf3ff; stroke: #9cbde2; }
+    .purple-node { fill: #f3edfd; stroke: #c7b3e3; }
+    .endpoint { fill: #f8fafc; stroke: #d2dce8; }
+  </style>
+
+  <g transform="translate(16 12)">
+    <rect class="panel" x="0.5" y="0.5" width="503" height="373" rx="18"/>
+    <text class="heading" x="24" y="38">Atlas 950 SuperPoD 灵衢网</text>
+    <text class="subheading" x="24" y="64">1024 模组配置中的一个平面，节选两个计算柜</text>
+    <path class="rule" d="M24 83H480"/>
+
+    <text class="label" x="24" y="130">L2 跨柜</text>
+    <text class="label" x="24" y="221">L1 柜内</text>
+    <text class="label" x="24" y="298">计算端点</text>
+
+    <path class="connections" d="M400 145L218 194 M400 145V194"/>
+    <path class="route blue-route" d="M218 272V234 M218 194V145 M218 145L400 194 M400 234V272"/>
+
+    <rect class="blue-node" x="151" y="105" width="134" height="40" rx="9"/>
+    <rect class="blue-node" x="333" y="105" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="131">L2 设备 1</text>
+    <text class="node" x="400" y="131">L2 设备 2</text>
+
+    <rect class="blue-node" x="151" y="194" width="134" height="40" rx="9"/>
+    <rect class="blue-node" x="333" y="194" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="220">A 柜 L1 刀片</text>
+    <text class="node" x="400" y="220">B 柜 L1 刀片</text>
+
+    <rect class="endpoint" x="151" y="272" width="134" height="40" rx="9"/>
+    <rect class="endpoint" x="333" y="272" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="298">NPU A</text>
+    <text class="node" x="400" y="298">NPU B</text>
+
+    <path class="rule" d="M24 330H480"/>
+    <text class="note" x="24" y="354">整套配置有 8 个并列平面，每个平面接入 2 台 L2。</text>
+  </g>
+
+  <g transform="translate(540 12)">
+    <rect class="panel" x="0.5" y="0.5" width="503" height="373" rx="18"/>
+    <text class="heading" x="24" y="38">参数面 Spine–Leaf</text>
+    <text class="subheading" x="24" y="64">两层折叠 Clos，节选两台 Leaf 与两台 Spine</text>
+    <path class="rule" d="M24 83H480"/>
+
+    <text class="label" x="24" y="130">Spine 汇聚</text>
+    <text class="label" x="24" y="221">Leaf 接入</text>
+    <text class="label" x="24" y="298">网络终端</text>
+
+    <path class="connections" d="M400 145L218 194 M400 145V194"/>
+    <path class="route purple-route" d="M218 272V234 M218 194V145 M218 145L400 194 M400 234V272"/>
+
+    <rect class="purple-node" x="151" y="105" width="134" height="40" rx="9"/>
+    <rect class="purple-node" x="333" y="105" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="131">Spine 1</text>
+    <text class="node" x="400" y="131">Spine 2</text>
+
+    <rect class="purple-node" x="151" y="194" width="134" height="40" rx="9"/>
+    <rect class="purple-node" x="333" y="194" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="220">Leaf A</text>
+    <text class="node" x="400" y="220">Leaf B</text>
+
+    <rect class="endpoint" x="151" y="272" width="134" height="40" rx="9"/>
+    <rect class="endpoint" x="333" y="272" width="134" height="40" rx="9"/>
+    <text class="node" x="218" y="298">终端 A</text>
+    <text class="node" x="400" y="298">终端 B</text>
+
+    <path class="rule" d="M24 330H480"/>
+    <text class="note" x="24" y="354">跨 Leaf 的数据可通过两端共有的一台 Spine 转发。</text>
+  </g>
+
+  <rect class="panel" x="16.5" y="397.5" width="1027" height="33" rx="10"/>
+  <path class="route blue-route" d="M40 414H63"/>
+  <path class="route purple-route" d="M71 414H94"/>
+  <text class="legend" x="106" y="419">A 到 B 的示例路径</text>
+  <path class="connections" d="M275 414H301"/>
+  <text class="legend" x="313" y="419">其他已连接的链路</text>
+</svg>

@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>05 算子开发、构建与调测 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html" aria-current="page"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch05" aria-labelledby="ch05-title">
+  <header class="chapter-header">
+    <span class="chapter-number">05</span>
+    <h1 id="ch05-title">算子开发、构建与调测</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch05-1-先写清每个-rank-要交付什么">1. 先写清每个 rank 要交付什么</a></li><li><a href="#ch05-2-建立参考实现并分层验证">2. 建立参考实现并分层验证</a></li><li><a href="#ch05-3-pypto-gym-工程与交付方式">3. PyPTO-Gym 工程与交付方式</a></li><li><a href="#ch05-4-最小两卡复现手册">4. 最小两卡复现手册</a></li><li><a href="#ch05-5-按故障现象选择工具">5. 按故障现象选择工具</a></li><li><a href="#ch05-6-采集日志与第一份设备性能证据">6. 采集日志与第一份设备性能证据</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="index.html#contents">知识体系大纲</a> · <a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章《PyPTO-Pro 通算融合与通信编程》</a> · <a href="06-算子出口标准与理论性能分析.html">第 06 章《算子出口标准与理论性能分析》</a></p>
+<p>本章沿用第 04 章的两卡 AllGather + MatMul。先写清每个 rank 要交付什么，再分别验证本地计算和跨卡通信，最后用实际交付入口验证。构建和运行命令参考 PyPTO-Gym 公开提交 <code>39bda741</code> 和 PyPTO 公开提交 <code>26637644</code>。PyPTO-Gym 的 <code>flex_attention</code> 用于演示 JIT 和离线交付，PyPTO 主仓的两卡 AllGatherMatMul 用例用于核对集合通信与计算语义。<a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/build_ci.py">PyPTO-Gym 构建入口</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO 两卡 AllGatherMatMul</a></p>
+<p><img src="assets/pypto-pro-operator-development.svg" alt="算子开发路线。先定义接口和分片并建立 CPU 参考结果，再分别验证本地计算与通信，然后验证两卡融合及实际交付入口。" decoding="async" /></p>
+<h2 id="ch05-1-先写清每个-rank-要交付什么">1. 先写清每个 rank 要交付什么</h2>
+<h3 id="ch05-11-从全局公式推导本地接口">1.1 从全局公式推导本地接口</h3>
+<p>设 <code>A0/A1</code> 是 A 的两段连续行，<code>B0/B1</code> 是 B 的两段连续列。两个 rank 都要与同一份全局 A 相乘。rank 0 产出 C 的左半列，rank 1 产出右半列。每个 rank 可以在收到对端的行分片后立即计算对应的输出行。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>两卡教学规格</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td>每个 rank 的 <code>A_r[256,384]</code> 与 <code>B_r[384,128]</code>，FP16、连续 ND。权重形状为 <code>[K,N]</code>，接入其他算子时先核对权重是否转置。</td>
+</tr>
+<tr>
+<td>全局关系</td>
+<td><code>A = concat(A0, A1, dim=0)</code>，<code>B = concat(B0, B1, dim=1)</code>，<code>C = A @ B</code>。拼接顺序按通信组内的 rank 记录。</td>
+</tr>
+<tr>
+<td>本地输出</td>
+<td><code>C_r = A @ B_r</code>，每 rank 输出 <code>[512,128]</code>。本例采用 FP32 累加和 FP32 输出。</td>
+</tr>
+<tr>
+<td>通信量</td>
+<td>每 rank 发本地 A 分片、收对端 A 分片，各 192 KiB。第 04 章的设计将每份分片切成 4 块，每块 48 KiB。</td>
+</tr>
+<tr>
+<td>拓扑与分工</td>
+<td>单节点两张 Ascend 950，核对组内 rank、Device 和链路。AIV 推进通信，AIC 消费就绪块并写对应输出。</td>
+</tr>
+<tr>
+<td>完成约定</td>
+<td>输出按约定的 Stream 依赖交给下游。接收槽在最后一位读取者结束后复用。窗口、信号与 Workspace 活到相关任务结束。</td>
+</tr>
+</tbody>
+</table>
+<p>如果改为沿 K 分片，每个 rank 算出的是部分和，后续要按输出位置归约。分片轴改变后，要重新推导通信内容、Workspace 与 golden。写接口前先明确本端持有什么、要发什么、要收什么以及最终写哪一段输出。<a href="04-PyPTO-Pro通算融合与通信编程.html#ch04-5-从两卡交换到通算流水">第 04 章两卡数据流</a></p>
+<h3 id="ch05-12-把布局tiling资源生命期写成约定">1.2 把布局、Tiling、资源生命期写成约定</h3>
+<table>
+<thead>
+<tr>
+<th>设计项</th>
+<th>要确定的内容</th>
+<th>首个常见症状</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shape 与布局</td>
+<td>全局和本地形状、dtype、stride、设备存储格式、长度及地址对齐。列出可支持的动态维度和尾块。</td>
+<td>相同 shape 的转置视图用错时，数据可能整块错位。</td>
+</tr>
+<tr>
+<td>Tiling</td>
+<td>按 M/N 分配输出 Block，再按 K 分段累加。通信 Chunk 和计算 Tile 分别给尺寸、偏移和边界。</td>
+<td>尾块漏写、多个 Block 重写或部分 K 没有累加。</td>
+</tr>
+<tr>
+<td>Workspace 与窗口</td>
+<td>列出接收槽、信号、临时结果、对齐后偏移与总字节数。记录各区域的分配者、复用条件和回收时机。</td>
+<td>首轮通过，第二轮偶发读到旧值或写坏邻接区。</td>
+</tr>
+<tr>
+<td>Host 与 Kernel</td>
+<td><code>TilingData</code> 传运行时参数，<code>TilingKey</code> 选择已编译分支。核对参数类型、顺序、布局和可用 Key。</td>
+<td>JIT 正确而离线入口出错，或只在某个 Key 下失败。</td>
+</tr>
+<tr>
+<td>跨核和跨 rank 依赖</td>
+<td>写明谁发布 ready、谁等待、谁通知 Cube、谁最后读槽位，以及完成后如何回 ack。两个 rank 的参与和退出顺序一致。</td>
+<td>对端等当前代次，本 rank 已进入下一轮。</td>
+</tr>
+</tbody>
+</table>
+<p>两个接收槽每 rank 共 96 KiB，信号、对齐和其他临时量另计。作为串行对照，先完整 AllGather 再 MatMul 时，可为拼接后的 A 使用 384 KiB 缓冲。记录临时分配容量与执行时访问字节量，供第 06 章分别分析。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/compilation_and_execution/offline_binary_compilation.html">PyPTO-Pro 离线二进制编译</a> · <a href="04-PyPTO-Pro通算融合与通信编程.html#ch04-51-allgather--matmul-按块推进">第 04 章双槽设计</a></p>
+<h2 id="ch05-2-建立参考实现并分层验证">2. 建立参考实现并分层验证</h2>
+<h3 id="ch05-21-第一个参考结果可以用手算">2.1 第一个参考结果可以用手算</h3>
+<p>用不同整数编码 rank 与行。以下纯 Python 片段做两卡教学规格的小版，独立生成左右两个输出切片，CPU 即可运行。</p>
+<pre><code class="language-python">a0 = [[1, 0], [2, 1]]
+a1 = [[3, 0], [4, 1]]
+b0 = [[2], [1]]
+b1 = [[1], [-1]]
+
+
+def matmul_reference(a, b):
+    columns = list(zip(*b))
+    return [[sum(x * y for x, y in zip(row, col)) for col in columns] for row in a]
+
+
+full_a = a0 + a1
+assert matmul_reference(full_a, b0) == [[2], [5], [6], [9]]
+assert matmul_reference(full_a, b1) == [[1], [1], [3], [3]]
+</code></pre>
+<p>实际精度测试保存按目标输入 dtype 转换后的数据，用足够高精度计算参考结果，再做契约要求的输出转换。每个 rank 分开检查 shape、dtype 和数值。错误位置同时记录本地坐标、全局行列、来源 rank、块号和随机种子。上游两卡用例也先生成独立参考值，采用自己的 BF16 规格和权重布局。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO 两卡 AllGatherMatMul</a> · <a href="06-算子出口标准与理论性能分析.html#ch06-3-精度验收">第 06 章精度验收</a></p>
+<h3 id="ch05-22-一次验证只增加一类依赖">2.2 一次验证只增加一类依赖</h3>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>如何隔离</th>
+<th>通过后得到什么证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU 参考与 UT</td>
+<td>查 shape、rank 映射、Block 边界、Workspace 偏移与非法参数。框架改动跑对应前端或 CodeGen UT。</td>
+<td>输入输出语义正确，生成的代码符合所验证的约定。</td>
+</tr>
+<tr>
+<td>单卡计算</td>
+<td>把对端输入预先放到本端，独立验证 MatMul 的布局、K 累加、尾块和写回。</td>
+<td>本地计算和输出分片正确。</td>
+</tr>
+<tr>
+<td>两卡通信</td>
+<td>固定同一对卡，先跑 HCCL 原语，再按需测 Pro 窗口注册、读写、通知和重复提交。</td>
+<td>当前卡对的基础通信可用，当前窗口路径可正确交付载荷和信号。</td>
+</tr>
+<tr>
+<td>两卡融合</td>
+<td>单槽先跑通，再打开双槽。重复执行，适当延迟一个消费者验证 ack 和回压。</td>
+<td>真实跨卡数据及本卡依赖能衔接，多轮复用正确。</td>
+</tr>
+<tr>
+<td>交付入口</td>
+<td>使用承诺支持的 aclnn、独立程序、Torch eager 或 ACL Graph capture/replay，复用相同 golden。</td>
+<td>目标调用方式可用，且可追到实际加载的构建产物。</td>
+</tr>
+</tbody>
+</table>
+<p>最小回归集至少覆盖整除形状、已声明支持的尾块、连续多轮，以及明确拒绝的非法布局或 dtype。保留每项的通过、失败、跳过和原因。设备测试中的 skip 需要按运行入口解释。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/ut/pypto_pro/codegen/test_cce_dist_ops.py">PyPTO 分布式 CodeGen UT</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_window.py">PyPTO 窗口测试源码</a></p>
+<h2 id="ch05-3-pypto-gym-工程与交付方式">3. PyPTO-Gym 工程与交付方式</h2>
+<h3 id="ch05-31-找到-hostkernel测试和语言绑定">3.1 找到 Host、Kernel、测试和语言绑定</h3>
+<p>在公开例子 <code>ops/pro/deepseek_v4_1/mega_mhc</code> 中，<code>op_host/</code> 保存原型、InferShape 和 Tiling，<code>op_kernel/</code> 保存 Pro DSL，<code>tests/</code> 提供参考结果、Pytest 和 aclnn 测试桥，<code>torch_extension/</code> 对应 Torch 绑定。自己的通算融合算子还要定义 Host 侧通信上下文从哪里传入、Kernel 依赖哪些资源以及什么时候释放。<a href="https://gitcode.com/cann/pypto-gym/tree/39bda741ca872115e3642530ede12f399971dcd2/ops/pro/deepseek_v4_1/mega_mhc">MegaMhc 公开源码</a> · <a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/docs/build-guide.md">PyPTO-Gym 构建与测试指南</a></p>
+<p>在参考版本的离线构建约定中，参与编译的入口文件只定义一个 <code>@pl.jit</code> Kernel，并提供 <code>tiling_key=</code> schema。Tiling 参数位置及 C++ 结构体与 Python 定义的类型、顺序和对齐按框架 ABI 核对。<code>--ops</code> 可以指定本次构建范围，公开的 <code>ops/pro/build_ops.yaml</code> 管理默认发布名单。<a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/docs/build-guide.md">PyPTO-Gym 构建与测试指南</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/compilation_and_execution/offline_binary_compilation.html">PyPTO Pro 离线编译</a></p>
+<h3 id="ch05-32-每种入口验证哪一层">3.2 每种入口验证哪一层</h3>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>实际走到哪里</th>
+<th>保存的关键信息</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>JIT</strong></td>
+<td>Python 首次使用某个编译签名时生成并编译 Kernel。用于 DSL、Tiling 和设备同步的迭代。</td>
+<td>生成的 <code>kernel.cpp</code>、<code>call_kernel.cpp</code>、编译签名、选中 Key 和启动共享库。</td>
+</tr>
+<tr>
+<td><strong>离线 .run</strong></td>
+<td>将 Kernel、Host 侧库和元数据交给 CANN 加载，通过对应 aclnn 入口下发。</td>
+<td>包的 SHA-256、目标芯片、实际安装 vendor、Host 动态库与设备二进制。</td>
+</tr>
+<tr>
+<td><strong>AOT wheel</strong></td>
+<td>通过 Python 包加载预编译 Kernel 和该算子提供的 Torch 绑定。某些公开绑定在首调编译。</td>
+<td>wheel、torch/torch_npu 版本、算子注册名，分开记录首调与稳态。</td>
+</tr>
+<tr>
+<td><strong>独立程序（standalone）</strong></td>
+<td>用最小 C++/ACL 驱动走 aclnn 两段接口。第一段获取 Workspace 和 executor，第二段下发到 stream。分布式调用还要为每个 rank 准备组与设备。</td>
+<td>输入元数据、实际 Workspace、执行 stream、退出码和输出证据。</td>
+</tr>
+<tr>
+<td><strong>Torch eager / ACL Graph</strong></td>
+<td>eager 验证扩展注册和直接下发。图模式验证 capture 与 replay 的资源、地址和跨 rank 顺序。</td>
+<td>记录捕获前如何预热及建组、输入更新方式、可见地址、调用入口和多次 replay 结果。</td>
+</tr>
+</tbody>
+</table>
+<p>JIT 通过而 aclnn 失败，先看加载的 OPP 路径、测试桥、Host 推导、Key 与参数 ABI。eager 通过而 replay 失败，优先看捕获期是否创建了不适用的资源、输入和 Workspace 地址是否稳定，以及首次出错的那一轮信号处于哪个代次。图模式能力按具体产品和版本确认。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/compilation_and_execution/JIT_compilation.html">PyPTO JIT 编译</a> · <a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/docs/build-guide.md">PyPTO-Gym 构建与测试指南</a> · <a href="https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/others/acldevg/runtime_doc_dev_0045.html">昇腾 ACL Graph 概述</a> · <a href="https://www.hiascend.com/document/detail/en/Pytorch/2610/apiref/customapi/docs/en/custom_APIs/torch_npu-npu_npugraph_handlers.md">TorchNPU 图模式接口</a></p>
+<h3 id="ch05-33-公开构建和测试命令">3.3 公开构建和测试命令</h3>
+<p>在与目标 SoC 匹配的 CANN 环境加载后，从 PyPTO-Gym 根目录执行。以下用公开 <code>flex_attention</code> 展示如何构建 .run，以及如何让同组用例验证 JIT 与 aclnn。用于开发验证的构建目录和测试安装目录采用独立空间。目标通算融合算子使用它自己的测试入口。<a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/build_ci.py">PyPTO-Gym 构建入口</a> · <a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/ops/pro/experimental/flex_attention/tests/test_flex_attention.py">FlexAttention 测试源码</a></p>
+<pre><code class="language-bash">command -v cmake bisheng asc_opc
+python3 -c 'import pypto_pro; print(pypto_pro.__file__)'
+python3 build_ci.py --help
+python3 build_ci.py --pkg-type run --ops flex_attention --soc ascend950 --no-torch-bindings
+</code></pre>
+<p>下列命令在获得适用的 NPU 资源后运行。<code>RUN_PACKAGE</code> 指向实际生成的 .run，文件放在测试安装目录之外。</p>
+<pre><code class="language-bash"># 直接验证源码 JIT 路径。
+python3 -m pytest ops/pro/experimental/flex_attention/tests/test_flex_attention.py \
+  --mode jit -k test_fa_mask_info -v
+
+# 复用已构建产物，验证 aclnn 路径。
+: &quot;${RUN_PACKAGE:?请设为测试安装目录外的实际 .run 文件路径}&quot;
+python3 build_ci.py --pkg-type run --ops flex_attention --soc ascend950 \
+  --no-torch-bindings --stest=test_fa_mask_info --stest-mode aclnn --stest-pkg &quot;${RUN_PACKAGE}&quot;
+</code></pre>
+<p>用于 Torch 路径的构建要选择该算子支持的绑定。若承诺交付 wheel，可用 <code>--pkg-type whl</code> 生成包，再安装到目标测试环境。实际装包后先对齐版本和校验和，再按运行日志确认底层 vendor 与设备产物。aclnn 测试桥可以用来理解从 Python 用例到 C 入口的调用约定。<a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/ops/pro/experimental/flex_attention/tests/aclnn_bridge/aclnn_bridge_flex_attention.cpp">测试桥源码</a> · <a href="https://gitcode.com/cann/pypto-gym/blob/39bda741ca872115e3642530ede12f399971dcd2/docs/build-guide.md">PyPTO-Gym 构建与测试指南</a></p>
+<h2 id="ch05-4-最小两卡复现手册">4. 最小两卡复现手册</h2>
+<ol>
+<li><strong>固定卡对和软件。</strong> 记录 NPU 型号、驱动、固件、CANN、PyPTO、通信库和 torch/torch_npu 版本。资源分配后核对两张卡、组内 rank 和两端链路。进程有可见设备重映射时，记录进程逻辑号到宿主设备的对应关系。<a href="02-Ascend950硬件与通算能力.html#ch02-6-通信硬件查询手册">第 02 章硬件查询</a></li>
+<li><strong>固定输入。</strong> 记录 shape、dtype、layout、TilingKey、<code>block_dim</code>、seed 和 rank 输入来源。一次只改一个变量。先跑易定位的小规格，再跑真实规格和多轮调用。</li>
+<li><strong>同卡对做通信冒烟。</strong> 已安装官方 HCCL Test 时，可以用相同卡对验证基础的 AllGather。遇到失败先确认整机状态、端口与进程错误。<a href="https://gitcode.com/cann/oam-tools/blob/master/src/hccl_test/README.md">HCCL Test 官方指南</a></li>
+<li><strong>运行两卡算子。</strong> PyPTO 的公开 Tensor 版 AllGatherMatMul 入口在内部启动两个 worker，适合对照组顺序、拼接和 golden。对应 pytest 用例带 skip，下面直接用脚本入口启动。验证自己写的 Pro 融合 Kernel 时换成其两卡入口，参考模型保持同一数学语义。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/test_allgather_matmul.py">PyPTO 两卡 AllGatherMatMul</a> · <a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/distributed_config.py">上游设备映射实现</a></li>
+<li><strong>留可复跑的现场。</strong> 记录命令、退出码和两个 rank 的日志。保存输入种子、Git 提交、产物校验和、软件版本、设备映射，以及带失败上下文的原始日志或 profile。</li>
+</ol>
+<pre><code class="language-bash"># 在官方 HCCL Test 构建目录执行，运行环境公开实际分配的两个设备。
+mpirun -n 2 ./bin/all_gather_test -p 2 -b 8K -e 1M -f 2 -d fp32
+
+# 在公开 PyPTO 源码根目录执行，传入本进程可见的两个 Device ID。
+: &quot;${RANK0_DEVICE:?请指定本次分配给 rank 0 的 NPU Device ID}&quot;
+: &quot;${RANK1_DEVICE:?请指定本次分配给 rank 1 的 NPU Device ID}&quot;
+TILE_FWK_DEVICE_ID=&quot;${RANK0_DEVICE}&quot; \
+TILE_FWK_DEVICE_ID_LIST=&quot;${RANK0_DEVICE},${RANK1_DEVICE}&quot; \
+python3 python/tests/st/operator/distributed/test_allgather_matmul.py
+</code></pre>
+<p>该上游脚本用首张卡的 ID 推导本机监听端口，两个 worker 共享该端口。按实际设备选择并确认端口可用。自定义程序也应记录用于建域的版本、rank 和设备号，在出错时由父进程收集所有 worker 的异常与退出码。<a href="https://gitcode.com/cann/pypto/blob/26637644fa5c64e0f6eb2857ca78b6a2520f1419/python/tests/st/operator/distributed/distributed_config.py">上游设备映射实现</a></p>
+<h2 id="ch05-5-按故障现象选择工具">5. 按故障现象选择工具</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>第一份证据</th>
+<th>下一步怎么查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DSL 解析或类型报错</td>
+<td>记下出错的签名、dtype、架构和第一条诊断。</td>
+<td>查 Tensor/Tile 标注、执行域、内存空间和接口适用范围，用最小 Kernel 重现。</td>
+</tr>
+<tr>
+<td>CodeGen、BiSheng 或离线构建失败</td>
+<td>生成的 <code>kernel.cpp</code>、Launcher、Tiling 头与首条编译错误。</td>
+<td>对照 IR、生成的 API 参数、编译目标、所需头文件与库。</td>
+</tr>
+<tr>
+<td>某个 rank 或某个 Tile 结果错误</td>
+<td>首个失败坐标、参考值、实际值及其全局索引。</td>
+<td>整块换序查拼接和 rank，尾块错查边界和 stride，误差随 K 变大查累加和转换。</td>
+</tr>
+<tr>
+<td>越界、片上重叠或同步错配</td>
+<td>对最小用例开启当前版本支持的 PyPTO Pro <code>sanitizer=True</code>，保留报告与产物。</td>
+<td>查 GM/Tile 访问、片上地址区间、mutex、相位或核内同步。需要时选用适配的 msSanitizer。</td>
+</tr>
+<tr>
+<td>多卡挂住、重复后失败</td>
+<td>每 rank 记录建组、建窗、发布、ready、计算、ack 和退出，带块号、槽号和代次。</td>
+<td>先区分建组与设备执行，再查对端匹配、两端进入顺序、请求是否发布、槽位是否提前覆盖。</td>
+</tr>
+<tr>
+<td>功能正确，耗时却变长</td>
+<td><code>msprof</code> 的设备侧 <code>Task Duration</code>，结合 Insight 的 rank 和 Stream 时间线。</td>
+<td>分辨启动间隙、通信等待、计算长尾、GM 或 AIV 争用。对照同规格的串行及融合路径。</td>
+</tr>
+</tbody>
+</table>
+<p>PyPTO 的插桩和 MindStudio msSanitizer 是两种调试入口。各自按版本核对支持范围，例如部分通用编译选项在 Ascend 950 上受限。性能采集前关闭调试用插桩、打印与额外同步，再确认结果仍一致。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/functional_debugging.html">PyPTO Pro 功能调试</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/sanitizer.html">PyPTO Pro 异常检测</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/optools/Operatordevelopmenttools/docs/en/user_guide/compile_option_config.md">MindStudio msSanitizer 产品约束</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/visualization_tool/MindStudioInsight/docs/en/quick_start/system_tuning_quick_start.md">MindStudio Insight 系统调优</a></p>
+<h2 id="ch05-6-采集日志与第一份设备性能证据">6. 采集日志与第一份设备性能证据</h2>
+<p>下面示例通过 <code>CASE_COMMAND</code> 提供已经确认的完整启动命令，并为每次运行建立独立的可写目录。用例中把准备、预热和采样分开记录，以便第 06 章按实际稳态取数。<a href="https://www.hiascend.com/doc_center/source/en/CANNCommunityEdition/900/maintenref/troubleshooting/troubleshooting_0006.html">CANN 日志与现场说明</a> · <a href="https://www.hiascend.com/en-sg/document/detail/en/mindstudio/2610/TITools/msProf/docs/en/quick_start/msprof_quick_start.md">MindStudio msProf 快速入门</a> · <a href="https://www.hiascend.com/doc_center/source/en/mindstudio/830/TITools/Profiling/atlasprofiling_16_0015.html">msprof 采集选项</a></p>
+<pre><code class="language-bash">: &quot;${CASE_COMMAND:?请设置经过验证的用例启动命令}&quot;
+case_dir=$(mktemp -d &quot;${PWD}/ascend-operator.XXXXXX&quot;)
+mkdir -p &quot;${case_dir}/work&quot; &quot;${case_dir}/plog&quot;
+export ASCEND_WORK_PATH=&quot;${case_dir}/work&quot;
+export ASCEND_PROCESS_LOG_PATH=&quot;${case_dir}/plog&quot;
+set -o pipefail
+
+msprof --task-time=on --msproftx=on \
+  --output=&quot;${case_dir}/profiling&quot; --application=&quot;${CASE_COMMAND}&quot; \
+  2&gt;&amp;1 | tee &quot;${case_dir}/run.log&quot;
+status=${PIPESTATUS[0]}
+printf 'msprof exit=%s, evidence=%s\n' &quot;${status}&quot; &quot;${case_dir}&quot;
+</code></pre>
+<p>在采集输出中先找到两张 Device 的数据。用算子名、Stream、Task ID 与日志或可用标记对齐，从 <code>op_summary_*.csv</code> 取目标设备任务的 <code>Task Duration</code>。再在 Insight 的 Timeline 对照搬运、计算与等待。若需更细的流水指标，按照当前工具与芯片支持的选项采集，例如 <code>--aic-metrics=PipeUtilization</code>。验收时的基线、统计口径和达标线见第 06 章。<a href="https://www.hiascend.com/document/detail/en/mindstudio/700/TITools/Profiling/atlasprofiling_16_0067.html">msprof 算子明细字段</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/performance_optimization.html">PyPTO Pro 性能调优</a> · <a href="https://www.hiascend.com/document/detail/en/mindstudio/2610/visualization_tool/MindStudioInsight/docs/en/quick_start/system_tuning_quick_start.md">MindStudio Insight 系统调优</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="04-PyPTO-Pro通算融合与通信编程.html"><span>PyPTO-Pro 通算融合与通信编程</span></a></div><div><span>下一章</span><a href="06-算子出口标准与理论性能分析.html"><span>算子出口标准与理论性能分析</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

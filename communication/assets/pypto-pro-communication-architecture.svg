@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 536" role="img" aria-labelledby="title desc">
+  <title id="title">PyPTO-Pro 通算融合框架的控制面与数据面</title>
+  <desc id="desc">算子定义分片、通信和计算顺序。控制面经 Pro Host API 和 HCCL、HCOMM 获取资源，生成窗口并随 Kernel 下发。数据面的 Pro 设备代码分成两条路径，URMA 底层使用 asc-comm Jetty，UB Memory 按映射地址访存。</desc>
+  <defs>
+    <marker id="control-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1L9 5L1 9" stroke="#276198" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="data-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1L9 5L1 9" stroke="#237866" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #445c74; }
+    .control-label { fill: #235983; }
+    .data-label { fill: #236959; }
+    .panel { fill: #f7fafe; stroke: #d9e4ef; }
+    .neutral { fill: #fff; stroke: #d4e1ee; }
+    .control-panel { fill: #edf5ff; stroke: #c0d5ea; }
+    .data-panel { fill: #eef8f4; stroke: #c1ded4; }
+    .control-card { fill: #fff; stroke: #c5d8ea; }
+    .data-card { fill: #fff; stroke: #bfdacf; }
+    .control { fill: none; stroke: #276198; stroke-width: 2; marker-end: url(#control-arrow); }
+    .data { fill: none; stroke: #237866; stroke-width: 2; marker-end: url(#data-arrow); }
+    .handoff { stroke-dasharray: 6 4; }
+  </style>
+  <rect class="panel" x="1" y="1" width="1078" height="534" rx="20"/>
+  <rect class="neutral" x="30" y="24" width="1020" height="62" rx="12"/>
+  <text class="heading" x="52" y="64">通算融合算子</text>
+  <text class="detail" x="230" y="63">决定 rank 分工、Tensor 分片和每块数据何时传输、何时计算</text>
+
+  <path class="control" d="M268 87V109"/>
+  <path class="data" d="M812 87V109"/>
+  <rect class="control-panel" x="30" y="111" width="477" height="358" rx="16"/>
+  <rect class="data-panel" x="574" y="111" width="476" height="358" rx="16"/>
+  <text class="label control-label" x="49" y="145">控制面 · Host 准备资源</text>
+  <text class="label data-label" x="593" y="145">数据面 · Device 执行通信与计算</text>
+
+  <path class="control" d="M268 230V251"/>
+  <path class="control" d="M268 329V350"/>
+  <path class="data" d="M812 230V251"/>
+  <path class="data" d="M812 330V340H701V350"/>
+  <path class="data" d="M812 330V340H928V350"/>
+  <path class="control handoff" d="M488 382H540V284H591"/>
+
+  <rect class="control-card" x="49" y="166" width="439" height="64" rx="10"/>
+  <text class="label" x="64" y="193">PyPTO-Pro Host API</text>
+  <text class="detail" x="64" y="214">create_window、dump_topology</text>
+  <rect class="control-card" x="49" y="253" width="439" height="76" rx="10"/>
+  <text class="label" x="64" y="281">HCCL 通信域与 HCOMM 控制面</text>
+  <text class="detail" x="64" y="305">查 rank 拓扑、注册内存、获取通道</text>
+  <rect class="control-card" x="49" y="352" width="439" height="64" rx="10"/>
+  <text class="label" x="64" y="379">Device 窗口描述符</text>
+  <text class="detail" x="64" y="400">远端区域和通道信息，随 Kernel 参数下发</text>
+
+  <rect class="data-card" x="593" y="166" width="438" height="64" rx="10"/>
+  <text class="label" x="608" y="193">PyPTO-Pro Device API</text>
+  <text class="detail" x="608" y="214">remote_ptr、channel、write_notify 等</text>
+  <rect class="data-card" x="593" y="253" width="438" height="76" rx="10"/>
+  <text class="label" x="608" y="281">Pro 生成的设备代码</text>
+  <text class="detail" x="608" y="305">pypto_distribute.h 解析地址或组织队列请求</text>
+  <rect class="data-card" x="593" y="352" width="216" height="64" rx="10"/>
+  <text class="label" x="608" y="379">URMA</text>
+  <text class="detail" x="608" y="400">由 asc-comm Jetty 发布请求</text>
+  <rect class="data-card" x="824" y="352" width="207" height="64" rx="10"/>
+  <text class="label" x="839" y="379">UB Memory</text>
+  <text class="detail" x="839" y="400">按映射地址 Load／Store</text>
+
+  <text class="detail" x="49" y="446">HCCL 集合算子也使用通信域及底层通信资源。</text>
+  <text class="detail" x="593" y="446">两条路径经 Ascend 950 互联传输，再交给本卡计算。</text>
+  <rect class="neutral" x="30" y="484" width="1020" height="34" rx="9"/>
+  <text class="detail" x="48" y="506">原生 Ascend C 算子可使用 asc-comm 的 AscendC::Hcomm 或 AscendC::Ain 数据面接口。</text>
+</svg>

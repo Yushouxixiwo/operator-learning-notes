@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="887" viewBox="0 0 1040 887" role="img" aria-labelledby="title description">
+  <title id="title">六种两卡通信原语</title>
+  <desc id="description">每种原语在两个 rank 上依次列出本端持有、发给对端、从对端收和本端处理。箭头从一个 rank 的发送数据连到对端的接收数据。</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#315b9a"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#7046b0"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .legend { font-size: 16px; fill: #485970; }
+      .panel { fill: #f5f8fc; stroke: #dbe4f0; }
+      .op { font-size: 21px; font-weight: 700; }
+      .hint, .row-label { font-size: 14px; fill: #485970; }
+      .rank, .value { font-size: 15px; font-weight: 700; text-anchor: middle; }
+      .r0 { fill: #315b9a; }
+      .r1 { fill: #7046b0; }
+      .local { fill: #fff; stroke: #dbe4f0; }
+      .transfer0 { fill: #eff5ff; stroke: #d3e1f6; }
+      .transfer1 { fill: #f6f0fc; stroke: #e7daf3; }
+      .output0 { fill: #e3eeff; stroke: #bbd3f2; }
+      .output1 { fill: #efe3fa; stroke: #dcc7f0; }
+      .missing { fill: #6c7b8f; }
+      .link { fill: none; stroke-width: 1.7; stroke-linecap: round; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="886" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">六种两卡通信原语</text>
+  <text class="subtitle" x="37" y="78">沿一列看本端的四步，沿箭头看对端提供了哪段数据。</text>
+
+  <g id="send-recv" transform="translate(36 106)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">Send / Recv</text>
+    <text class="hint" x="22" y="53">发送方把指定数据交给接收方。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[a, b]</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">接收缓冲区</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[a, b]</text>
+    <rect class="local" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value missing" x="372" y="138" xml:space="preserve">—</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="local" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value missing" x="178" y="171" xml:space="preserve">—</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[a, b]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">保留 [a, b]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">写入 [a, b]</text>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <g id="all-gather" transform="translate(530 106)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">AllGather</text>
+    <text class="hint" x="22" y="53">交换本地分片，再按来源 rank 拼接。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[a]</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">[b]</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[a]</text>
+    <rect class="transfer1" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="138" xml:space="preserve">[b]</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="transfer1" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="171" xml:space="preserve">[b]</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[a]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">拼接成 [a, b]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">拼接成 [a, b]</text>
+    <path class="link" d="M293 132C277 132 273 165 257 165" stroke="#7046b0" marker-end="url(#arrow-purple)"/>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <g id="reduce-scatter" transform="translate(36 349)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">ReduceScatter</text>
+    <text class="hint" x="22" y="53">发出归对端的一段，归约归自己的一段。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[1, 2]</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">[10, 20]</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[2]</text>
+    <rect class="transfer1" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="138" xml:space="preserve">[10]</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="transfer1" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="171" xml:space="preserve">[10]</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[2]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">1 + 10 → [11]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">20 + 2 → [22]</text>
+    <path class="link" d="M293 132C277 132 273 165 257 165" stroke="#7046b0" marker-end="url(#arrow-purple)"/>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <g id="all-reduce" transform="translate(530 349)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">AllReduce</text>
+    <text class="hint" x="22" y="53">这里用整段直接交换，两端都做逐元素求和。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[1, 2]</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">[10, 20]</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[1, 2]</text>
+    <rect class="transfer1" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="138" xml:space="preserve">[10, 20]</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="transfer1" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="171" xml:space="preserve">[10, 20]</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[1, 2]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">求和 → [11, 22]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">求和 → [11, 22]</text>
+    <path class="link" d="M293 132C277 132 273 165 257 165" stroke="#7046b0" marker-end="url(#arrow-purple)"/>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <g id="all-to-all" transform="translate(36 592)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">AllToAll</text>
+    <text class="hint" x="22" y="53">各段等长，按目的 rank 交换。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[a] →0  [b] →1</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">[c] →0  [d] →1</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[b]</text>
+    <rect class="transfer1" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="138" xml:space="preserve">[c]</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="transfer1" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="171" xml:space="preserve">[c]</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[b]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">拼接成 [a, c]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">拼接成 [b, d]</text>
+    <path class="link" d="M293 132C277 132 273 165 257 165" stroke="#7046b0" marker-end="url(#arrow-purple)"/>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <g id="all-to-all-v" transform="translate(530 592)">
+    <rect class="panel" width="474" height="226" rx="16"/>
+    <text class="op" x="22" y="31">AllToAllV</text>
+    <text class="hint" x="22" y="53">各段长度可以不同，按目的 rank 交换。</text>
+    <text class="rank r0" x="178" y="77">Rank 0</text>
+    <text class="rank r1" x="372" y="77">Rank 1</text>
+    <text class="row-label" x="22" y="105">本端持有</text>
+    <rect class="local" x="102" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="105" xml:space="preserve">[a] →0  [b, c] →1</text>
+    <rect class="local" x="296" y="86" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="105" xml:space="preserve">[d] →0  [e] →1</text>
+    <text class="row-label" x="22" y="138">发给对端</text>
+    <rect class="transfer0" x="102" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="138" xml:space="preserve">[b, c]</text>
+    <rect class="transfer1" x="296" y="119" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="138" xml:space="preserve">[d]</text>
+    <text class="row-label" x="22" y="171">从对端收</text>
+    <rect class="transfer1" x="102" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="171" xml:space="preserve">[d]</text>
+    <rect class="transfer0" x="296" y="152" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="171" xml:space="preserve">[b, c]</text>
+    <text class="row-label" x="22" y="204">本端处理</text>
+    <rect class="output0" x="102" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="178" y="204" xml:space="preserve">拼接成 [a, d]</text>
+    <rect class="output1" x="296" y="185" width="152" height="26" rx="6"/>
+    <text class="value" x="372" y="204" xml:space="preserve">拼接成 [b, c, e]</text>
+    <path class="link" d="M293 132C277 132 273 165 257 165" stroke="#7046b0" marker-end="url(#arrow-purple)"/>
+    <path d="M257 132C273 132 277 165 293 165" fill="none" stroke="#f5f8fc" stroke-width="5"/>
+    <path class="link" d="M257 132C273 132 277 165 293 165" stroke="#315b9a" marker-end="url(#arrow-blue)"/>
+  </g>
+
+  <circle cx="44" cy="849" r="4" fill="#5d728f"/>
+  <text class="legend" x="58" y="854">→0 和 →1 指目的 rank，发给自己的分段留在本地。— 表示该方向没有数据。</text>
+</svg>

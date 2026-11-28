@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="488" viewBox="0 0 1040 488" role="img" aria-labelledby="title description">
+  <title id="title">Ascend 950 设备侧 Get 如何交给计算</title>
+  <desc id="description">Host 建域、注册窗口并准备连接。右侧接收 rank 的 AIV 发起 Get 请求，指向左侧远端窗口。载荷反向从左侧源 GM 经过 Unified Bus 进入右侧目标 GM。确认目标数据可读后，右侧 AIC 从本卡 GM 取数并计算。</desc>
+  <defs>
+    <marker id="request-head" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#315b9a"/>
+    </marker>
+    <marker id="payload-head" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#247368"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .detail { font-size: 15px; fill: #485970; }
+      .name { font-size: 18px; font-weight: 700; }
+      .label { font-size: 15px; font-weight: 700; }
+      .blue { fill: #315b9a; }
+      .teal { fill: #205f57; }
+      .request { fill: none; stroke: #315b9a; stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
+      .payload { fill: none; stroke: #247368; stroke-width: 2.5; stroke-linecap: round; }
+      .setup { fill: none; stroke: #93a5bb; stroke-width: 1.7; stroke-dasharray: 3 4; stroke-linecap: round; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="487" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">Ascend 950 设备侧 Get 如何交给计算</text>
+  <text class="subtitle" x="37" y="78">接收方发出读请求，载荷从远端 GM 返回本端 GM。</text>
+
+  <rect x="36" y="105" width="968" height="50" rx="12" fill="#eef3fa" stroke="#d6e2f0"/>
+  <text class="name" x="58" y="137">Host</text>
+  <text class="detail" x="128" y="137">创建通信组、注册窗口和准备连接</text>
+  <path class="setup" d="M218 155V179M822 155V179"/>
+
+  <g id="source-rank">
+    <rect x="36" y="179" width="380" height="256" rx="16" fill="#f4f7fc" stroke="#dbe4f0"/>
+    <text class="name" x="58" y="211">源 rank</text>
+    <rect x="58" y="225" width="336" height="51" rx="9" fill="#fff" stroke="#cbdcf3"/>
+    <text class="name blue" x="76" y="248">远端窗口</text>
+    <text class="detail" x="76" y="266">定位已注册的内存范围</text>
+    <path class="setup" d="M226 276V308"/>
+    <rect x="58" y="308" width="336" height="51" rx="9" fill="#e9f5ef" stroke="#c7e4d9"/>
+    <text class="name teal" x="76" y="331">源 GM</text>
+    <text class="detail" x="76" y="349">保存已就绪的待取数据</text>
+  </g>
+
+  <g id="destination-rank">
+    <rect x="624" y="179" width="380" height="256" rx="16" fill="#f2f8f6" stroke="#d1e8df"/>
+    <text class="name" x="646" y="211">接收 rank</text>
+    <rect x="646" y="225" width="336" height="51" rx="9" fill="#eef4ff" stroke="#cbdcf3"/>
+    <text class="name blue" x="664" y="248">AIV 提交 Get</text>
+    <text class="detail" x="664" y="266">指定远端源与本端目标</text>
+    <rect x="646" y="308" width="336" height="51" rx="9" fill="#e9f5ef" stroke="#c7e4d9"/>
+    <text class="name teal" x="664" y="331">目标 GM</text>
+    <text class="detail" x="664" y="349">接收来自源 rank 的数据</text>
+    <path class="payload" d="M814 360V392" marker-end="url(#payload-head)"/>
+    <text class="detail" x="831" y="380">确认可读并通知</text>
+    <rect x="646" y="396" width="336" height="29" rx="7" fill="#fff" stroke="#c7e4d9"/>
+    <text class="label teal" x="814" y="416" text-anchor="middle">AIC 从本卡取数并计算</text>
+  </g>
+
+  <path class="request" d="M642 251H398" marker-end="url(#request-head)"/>
+  <text class="label blue" x="520" y="239" text-anchor="middle">Get 请求</text>
+  <path class="payload" d="M398 334H642" marker-end="url(#payload-head)"/>
+  <text class="label teal" x="520" y="322" text-anchor="middle">Unified Bus 传输载荷</text>
+
+  <circle cx="44" cy="461" r="4" fill="#5d728f"/>
+  <text class="detail" x="58" y="466">示例为 GM 到 GM 的设备侧通信。完成条件和通知顺序按所用接口确认。</text>
+</svg>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 327" role="img" aria-labelledby="title desc">
+  <title id="title">PyPTO-Pro Write with Notify 的 WQE 布局</title>
+  <desc id="desc">在 PyPTO 提交 26637644 的 Ascend 950 实现中，一条带通知的写请求占两个 64 字节的队列基本块。偏移 0 到 47 为请求头，48 到 79 为通知描述符并跨过两个块的边界，80 到 95 为 SGE，96 到 127 为清零区。</desc>
+  <style>
+    text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #142c46; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 16px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #445c74; }
+    .offset { font-size: 13px; fill: #4a6178; }
+    .panel { fill: #f7fafe; stroke: #d9e4ef; }
+    .range { fill: #fff; stroke: #d4e1ee; }
+    .header { fill: #e8f2ff; stroke: #a5c4e6; }
+    .notify { fill: #f1eafa; stroke: #c8b4e1; }
+    .sge { fill: #e7f5f0; stroke: #a6d3c5; }
+    .tail { fill: #eff3f7; stroke: #c8d5e2; }
+    .boundary { stroke: #546980; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  </style>
+  <rect class="panel" x="1" y="1" width="1098" height="325" rx="20"/>
+  <text class="heading" x="32" y="43">一条 Write with Notify 在 SQ 中怎样排列</text>
+  <text class="detail" x="32" y="68">PyPTO 提交 26637644 · Ascend 950 URMA · 1 条 WQE 占 2 个 WQEBB</text>
+
+  <rect class="range" x="50" y="94" width="496" height="41" rx="8"/>
+  <rect class="range" x="554" y="94" width="496" height="41" rx="8"/>
+  <text class="label" x="298" y="120" text-anchor="middle">第 1 个 WQEBB · 64 B</text>
+  <text class="label" x="802" y="120" text-anchor="middle">第 2 个 WQEBB · 64 B</text>
+
+  <rect class="header" x="50" y="155" width="375" height="66"/>
+  <rect class="notify" x="425" y="155" width="250" height="66"/>
+  <rect class="sge" x="675" y="155" width="125" height="66"/>
+  <rect class="tail" x="800" y="155" width="250" height="66"/>
+  <path class="boundary" d="M550 140V229"/>
+
+  <text class="label" x="237" y="182" text-anchor="middle">请求头</text>
+  <text class="detail" x="237" y="206" text-anchor="middle">操作码、对端信息、远端载荷地址</text>
+  <text class="label" x="488" y="182" text-anchor="middle">通知描述符</text>
+  <text class="detail" x="488" y="206" text-anchor="middle">对端信号地址</text>
+  <text class="detail" x="612" y="206" text-anchor="middle">信号值等字段</text>
+  <text class="label" x="737" y="182" text-anchor="middle">SGE</text>
+  <text class="detail" x="737" y="206" text-anchor="middle">本地地址和长度</text>
+  <text class="label" x="925" y="182" text-anchor="middle">尾部</text>
+  <text class="detail" x="925" y="206" text-anchor="middle">清零</text>
+
+  <text class="offset" x="50" y="248">0</text>
+  <text class="offset" x="425" y="248" text-anchor="middle">48</text>
+  <text class="offset" x="550" y="248" text-anchor="middle">64</text>
+  <text class="offset" x="675" y="248" text-anchor="middle">80</text>
+  <text class="offset" x="800" y="248" text-anchor="middle">96</text>
+  <text class="offset" x="1050" y="248" text-anchor="end">128 B</text>
+  <path d="M50 268H1050" stroke="#d9e4ef"/>
+  <text class="detail" x="50" y="296">横轴是描述符内的字节偏移。通知描述符跨越两个基本块，载荷由引擎按 SGE 从本端 GM 读取。</text>
+</svg>

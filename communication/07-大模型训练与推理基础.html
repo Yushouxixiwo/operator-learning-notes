@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>07 大模型训练与推理基础 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html" aria-current="page"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch07" aria-labelledby="ch07-title">
+  <header class="chapter-header">
+    <span class="chapter-number">07</span>
+    <h1 id="ch07-title">大模型训练与推理基础</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch07-1-transformer-中数据如何流动">1. Transformer 中数据如何流动</a></li><li><a href="#ch07-2-权重激活梯度与缓存的生命周期">2. 权重、激活、梯度与缓存的生命周期</a></li><li><a href="#ch07-3-训练路径与并行通信">3. 训练路径与并行通信</a></li><li><a href="#ch07-4-推理路径与在线调度">4. 推理路径与在线调度</a></li><li><a href="#ch07-5-从模型模块定位候选融合">5. 从模型模块定位候选融合</a></li></ul>
+  </details>
+  <div class="prose"><p><a href="index.html#contents">返回知识体系大纲</a> · <a href="06-算子出口标准与理论性能分析.html">上一章《算子出口标准与理论性能分析》</a></p>
+<p>模型里的一个线性层在训练、长提示词 Prefill 和逐 token Decode 中可以使用同一份权重。三种场景每次实际处理的 token 数、保留的数据以及跨卡交换对象都可能不同。判断一个通算融合算子能否入网，先回答三个问题。<strong>这个 rank 手里有什么，下一步要谁的数据，数据到齐后要做什么。</strong></p>
+<p><img src="assets/transformer-training-inference.svg" alt="训练与推理数据流。左侧训练从批次经过前向、反向和梯度累积，再更新参数。右侧推理从提示词经 Prefill 建立 KV Cache，再由 Decode 反复读取并追加 KV。" decoding="async" /></p>
+<h2 id="ch07-1-transformer-中数据如何流动">1. Transformer 中数据如何流动</h2>
+<p>以下使用常见的自回归 Decoder 模型作示例。令 <code>T</code> 为本次送入某层线性算子的 token 行数，<code>H</code> 为隐藏维，<code>X[T,H]</code> 为隐藏状态。训练中 <code>T</code> 可能包含 padding，推理中可能包括引擎为图执行填充的空行。性能分析同时记录有效 token 数与 Kernel 实际处理行数。<a href="https://arxiv.org/abs/1706.03762">Transformer 原论文</a></p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>输入以及计算</th>
+<th>为什么可能需要通信</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Attention</td>
+<td>用投影权重把 <code>X</code> 变成 Q、K、V，按注意力头做带掩码的打分，对 V 加权，再做输出投影。因果掩码让当前位置只访问允许的历史位置。</td>
+<td>按头切时每 rank 可以先算自己的头，输出投影可能产生需要归约的部分和。沿上下文切时，本地 Query 依赖其他 rank 持有的 K/V。</td>
+</tr>
+<tr>
+<td>Dense FFN</td>
+<td>对每个 token 做升维、激活或门控、降维，把 <code>[T,H]</code> 转回 <code>[T,H]</code>。</td>
+<td>升维投影可在本地算自己的输出列。降维沿归约维切分时，各 rank 产出的是部分和，后继需要对齐归约后的布局。</td>
+</tr>
+<tr>
+<td>MoE FFN</td>
+<td>Router 给 token 选专家并产生权重，Dispatch 把 token 送到专家所在位置，专家处理自己的 token，Combine 按原 token 索引加权合成。</td>
+<td>同一个 token 可能路由到多个 rank。每个专家的有效行数随批次变化，通信与专家计算由路由分布共同决定。</td>
+</tr>
+</tbody>
+</table>
+<p>一个线性层写成 <code>Y[T,N] = X[T,H] @ W[H,N]</code>。沿 <code>N</code> 切权重时，每个 rank 得到自己的输出列。若 <code>X</code> 也按 token 切分，计算完整本地输出列之前要让本 rank 得到其他 token 行。沿 <code>H</code> 切时，各 rank 各自计算 <code>[T,N]</code> 部分和，后继需要完整输出就做 AllReduce，只需本地 token 分片就可考虑 ReduceScatter。先确定输出归属，再选通信语义。<a href="https://docs.pytorch.org/docs/stable/distributed.tensor.parallel.html">PyTorch Tensor Parallel</a> · <a href="https://arxiv.org/abs/2412.19437">DeepSeek-V3 技术报告</a></p>
+<h2 id="ch07-2-权重激活梯度与缓存的生命周期">2. 权重、激活、梯度与缓存的生命周期</h2>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>常见形状或表示</th>
+<th>什么时候产生、何时释放</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>权重</td>
+<td>如 <code>W[H,N]</code>，运行时可能是低精度、打包布局或局部分片。</td>
+<td>训练由优化器更新，推理由加载得到并在请求间复用。分片训练可能临时聚合某一层的完整权重。</td>
+</tr>
+<tr>
+<td>激活</td>
+<td>如 <code>X[T,H]</code>，以及 Q/K/V 和 FFN 中间值。</td>
+<td>前向产生。训练反向需要保存或重计算部分激活。推理大多在当前层或当前调度步内消费。</td>
+</tr>
+<tr>
+<td>梯度</td>
+<td>对应参数或激活的逻辑形状，可能按 bucket、精度或 rank 分片。</td>
+<td>反向产生。参数梯度可能跨多个 microbatch 累积，完成同步、更新后按训练循环清理。</td>
+</tr>
+<tr>
+<td>优化器状态</td>
+<td>例如 Adam 的一阶矩和二阶矩，通常对应参数或参数分片。</td>
+<td>跨训练步持有，按需进入 checkpoint。训练恢复还需按任务记录调度器、随机状态和数据进度等。</td>
+</tr>
+<tr>
+<td>KV Cache</td>
+<td>以标准 K/V 缓存为例，可理解为每层的 <code>K/V[已缓存 token, KV 头数, 每头维度]</code>。</td>
+<td>Prefill 建历史缓存，Decode 每步读取旧 KV 并追加新 KV。引擎按请求生命周期及缓存策略回收或共享块。</td>
+</tr>
+</tbody>
+</table>
+<p>标准 K/V 的简化裸载荷为 <code>2 × 层数 × 缓存 token 数 × KV 头数 × 每头维度 × 每元素字节数</code>。以 32 层、4096 token、8 个 KV 头、每头 128 维和 BF16 为例，逻辑载荷为 512 MiB。这里按单请求、未考虑并行切分/复制、对齐、缓存块和共享计算。真实单卡占用要按模型架构、缓存布局和框架分配统计。多头潜在注意力等采用不同缓存表示，需重新定义公式。<a href="https://docs.vllm.ai/en/latest/design/prefix_caching/">vLLM 前缀缓存设计</a> · <a href="https://arxiv.org/abs/2412.19437">DeepSeek-V3 技术报告</a></p>
+<h2 id="ch07-3-训练路径与并行通信">3. 训练路径与并行通信</h2>
+<p>训练将输入和标签送入前向，算出 loss。反向按依赖计算输入梯度与权重梯度。每次更新前可以跑多个 microbatch 累积梯度，按训练策略完成同步与缩放，再更新权重和优化器状态。举例，同一次更新内每个数据并行副本处理 2 条样本、4 个 microbatch、DP 度为 8，全局 batch 为 <code>2 × 4 × 8 = 64</code> 条。TP、PP 或 CP 内协作处理同一批样本，不再计一次。变长序列要单独记录本步的有效 token 数。<a href="https://github.com/pytorch/torchtitan">TorchTitan</a></p>
+<table>
+<thead>
+<tr>
+<th>并行方式</th>
+<th>本 rank 的工作</th>
+<th>通信位置与重叠机会</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DP / DDP</td>
+<td>每个副本计算不同样本，保留一份模型参数。</td>
+<td>反向的梯度 bucket 就绪后做 AllReduce，可与尚未完成的反向重叠，优化器更新等待所需梯度。</td>
+</tr>
+<tr>
+<td>FSDP</td>
+<td>数据各副本不同，参数等状态进一步分片。</td>
+<td>FSDP2 典型路径由 AllGather 临时聚合计算所需参数，反向后 ReduceScatter 梯度分片。参数预取、释放与 backward 重叠需一并考虑显存峰值。</td>
+</tr>
+<tr>
+<td>TP</td>
+<td>将同一层的权重与计算分给多个 rank。</td>
+<td>常见于线性层前后的 AllGather、ReduceScatter、AllReduce，取决于输入/输出分布。可寻找 chunk 就绪即进入 GEMM 或归约的路径。</td>
+</tr>
+<tr>
+<td>PP</td>
+<td>每 rank 或组负责一段模型层。</td>
+<td>阶段边界作点对点传输，前向送激活，反向送激活梯度。利用 microbatch 排程降低流水气泡，放大局部同步可能拖慢整个 stage。</td>
+</tr>
+<tr>
+<td>SP / CP</td>
+<td>SP 常在一部分逐 token 的算子处沿序列分片，具体名称随框架而异。CP 将长上下文分给多个 rank。</td>
+<td>SP 常与 TP 布局切换配合。CP Attention 要让本地 Q 访问所需的远端 K/V，可能用分段环传或其他交换方式，按后端核对。</td>
+</tr>
+<tr>
+<td>EP</td>
+<td>专家放在不同 rank，上游 token 根据路由分配。</td>
+<td>Dispatch 和 Combine 常用 AllToAll 类语义或专用交换。等待最忙的专家或链路可能决定层时延，需记录偏斜和尾部。</td>
+</tr>
+</tbody>
+</table>
+<p>并行维度可叠加。一个进程同时属于 TP 组、DP 组和其他组时，以调用点的通信组为准。从部署配置抄下世界卡数无法推知某个算子的 peer 或通信量。将组内 rank 顺序、张量布局和进程到设备映射一起交给算子开发者。<a href="https://docs.pytorch.org/docs/stable/distributed.html">PyTorch Distributed</a> · <a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html">FSDP2</a> · <a href="https://docs.pytorch.org/docs/main/distributed.pipelining.html">PyTorch Pipeline Parallelism</a> · <a href="https://docs.pytorch.org/tutorials/unstable/context_parallel.html">PyTorch Context Parallel 教程</a></p>
+<h2 id="ch07-4-推理路径与在线调度">4. 推理路径与在线调度</h2>
+<ol>
+<li><strong>Prefill</strong> 处理当前请求中尚未获得缓存的提示词 token。各层建立 KV，通常由末位置的 logits 产生首个生成 token。长提示词或混合批量往往放大 GEMM 规模和激活占用。</li>
+<li><strong>Decode</strong> 使用已有 KV，在一次普通自回归迭代中为每条活跃请求继续推进一个位置。上下文增长会增加读取历史 KV 的压力。小并发时计算行数较少，内存读取、通信固定成本或等待更容易显现。推测解码等路径可能在一个迭代里处理或输出多个 token。</li>
+<li><strong>连续批处理</strong> 每轮可以增加、移除或重新安排活跃请求。看一个 trace 时，区分「并发用户数」「本调度步活跃序列数」「本步有效 token 行数」和「图中的补齐行数」。例如普通 Decode 同步推进 8 条请求，某层有 8 行有效输入，按图 bucket 到 16 行后 Kernel 可能按 16 行工作。</li>
+<li><strong>前缀缓存</strong> 在可复用条件满足时继承已缓存的 prompt 前缀块，剩余未命中的 token 继续 Prefill。命中率改变 Prefill 规格分布，压测要记录缓存冷热、命中比例与输入的共享前缀。</li>
+<li><strong>PD 分离</strong> 将 Prefill 与 Decode 放到不同 worker 集合，跨两边交接 KV 和请求元数据。它可以让两阶段独立配置资源，也引入 KV 传输、布局匹配、块可见性和生命周期管理。按请求串起 Prefill、传输、Decode 的证据，才能判断总收益。<a href="https://docs.vllm.ai/en/latest/design/arch_overview/">vLLM 架构</a> · <a href="https://docs.vllm.ai/en/latest/design/prefix_caching/">vLLM 前缀缓存设计</a> · <a href="https://arxiv.org/abs/2401.09670">DistServe 论文</a></li>
+</ol>
+<h2 id="ch07-5-从模型模块定位候选融合">5. 从模型模块定位候选融合</h2>
+<table>
+<thead>
+<tr>
+<th>模块 × 布局</th>
+<th>通信语义</th>
+<th>可以交给开发者验证的假设</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TP 线性层，激活按 token 分片</td>
+<td>AllGather → 本地列投影</td>
+<td>远端输入按块就绪后即可计算对应输出行，可和本地行计算重叠。<a href="11-贯穿案例与附录.html">两卡案例</a></td>
+</tr>
+<tr>
+<td>TP FFN 降维，输出按 token 分片</td>
+<td>局部 MatMul → ReduceScatter</td>
+<td>各 rank 对同一输出行段的部分和可以分段产出并归约，向下游交付本地分片。</td>
+</tr>
+<tr>
+<td>TP 输出投影，后继要求复制结果</td>
+<td>局部 MatMul → AllReduce</td>
+<td>归约按块推进能否缩短消费等待，关键看下游消费粒度和归约大小。</td>
+</tr>
+<tr>
+<td>CP 段式 Attention</td>
+<td>分段获取远端 K/V</td>
+<td>计算本地 Query 对当前 K/V 块时预取下一块，需维护正确的在线归一化与 mask。</td>
+</tr>
+<tr>
+<td>EP MoE</td>
+<td>Dispatch → Grouped MatMul → Combine</td>
+<td>用实际每专家 token 直方图分析就绪顺序、空专家、跨 rank 偏斜和最慢路径。</td>
+</tr>
+<tr>
+<td>FSDP 层间参数交换 / PP stage 边界</td>
+<td>Collectives / Send &amp; Recv</td>
+<td>先对照引擎预取和流水策略。若通信已被覆盖，单点加速可能不改变 step time。</td>
+</tr>
+</tbody>
+</table>
+<p>采集规格时同时带上阶段（训练前向/反向、Prefill/Decode）、有效和补齐行数、每 rank 的输入/输出 shape、通信组、数据布局、精度和量化路径。低精度减少了某些读写量，但权重打包、反量化、累加精度和通信 dtype 要分别核对。接下来沿具体引擎找到这些信息的来源及合适的替换点。<a href="08-推理与训练引擎.html">第 08 章《推理与训练引擎》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="06-算子出口标准与理论性能分析.html"><span>算子出口标准与理论性能分析</span></a></div><div><span>下一章</span><a href="08-推理与训练引擎.html"><span>推理与训练引擎</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

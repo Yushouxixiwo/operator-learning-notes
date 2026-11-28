@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="538" viewBox="0 0 1040 538" role="img" aria-labelledby="title description">
+  <title id="title">AllGather + MatMul 串行与流水时间线</title>
+  <desc id="description">单 rank 示意。本地与远端各有三个计算块。串行等待所有远端块都到齐再计算，流水在接收远端块期间先计算本地块，并在各远端块就绪后交错计算。</desc>
+  <defs>
+    <marker id="arrow-axis" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#62748b"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #485970; }
+      .panel-title { font-size: 21px; font-weight: 700; }
+      .explanation { font-size: 15px; fill: #485970; }
+      .label { font-size: 15px; font-weight: 600; fill: #40536e; }
+      .phase { font-size: 14px; font-weight: 700; fill: #40536e; text-anchor: middle; }
+      .block { font-size: 14px; font-weight: 700; text-anchor: middle; }
+      .comm { fill: #d8eee8; stroke: #aad5ca; }
+      .local { fill: #dceaff; stroke: #b7d1f2; }
+      .remote { fill: #eee3fa; stroke: #d8c0ed; }
+      .comm-text { fill: #205f57; }
+      .local-text { fill: #294b81; }
+      .remote-text { fill: #634096; }
+      .tick { font-size: 13px; text-anchor: middle; fill: #485970; }
+      .grid { fill: none; stroke: #cad5e5; stroke-dasharray: 3 4; }
+    </style>
+    <g id="rx">
+      <rect class="comm" width="110" height="33" rx="7"/>
+    </g>
+    <g id="local">
+      <rect class="local" width="72" height="33" rx="7"/>
+    </g>
+    <g id="remote">
+      <rect class="remote" width="72" height="33" rx="7"/>
+    </g>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="537" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">AllGather + MatMul 串行与流水时间线</text>
+  <text class="subtitle" x="37" y="78">单 rank 示意，本地和远端输入各分三块。横轴为相对时间，图中时长用于说明依赖。</text>
+
+  <g id="serial">
+    <rect x="36" y="107" width="968" height="162" rx="16" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="panel-title" x="58" y="140">串行执行</text>
+    <text class="explanation" x="170" y="139">接收全部远端块后才启动 MatMul</text>
+    <path class="grid" d="M166 157V249M280 157V249M394 157V249M508 157V249M622 157V249M736 157V249M850 157V249M964 157V249"/>
+    <text class="label" x="58" y="190">跨卡通信</text>
+    <text class="label" x="58" y="236">矩阵乘</text>
+
+    <use href="#rx" x="168" y="168"/><text class="block comm-text" x="223" y="190">接收 1</text>
+    <use href="#rx" x="282" y="168"/><text class="block comm-text" x="337" y="190">接收 2</text>
+    <use href="#rx" x="396" y="168"/><text class="block comm-text" x="451" y="190">接收 3</text>
+    <use href="#local" x="510" y="214"/><text class="block local-text" x="546" y="236">本地 1</text>
+    <use href="#local" x="586" y="214"/><text class="block local-text" x="622" y="236">本地 2</text>
+    <use href="#local" x="662" y="214"/><text class="block local-text" x="698" y="236">本地 3</text>
+    <use href="#remote" x="738" y="214"/><text class="block remote-text" x="774" y="236">远端 1</text>
+    <use href="#remote" x="814" y="214"/><text class="block remote-text" x="850" y="236">远端 2</text>
+    <use href="#remote" x="890" y="214"/><text class="block remote-text" x="926" y="236">远端 3</text>
+  </g>
+
+  <g id="pipeline">
+    <rect x="36" y="290" width="968" height="184" rx="16" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="panel-title" x="58" y="323">分块流水</text>
+    <text class="explanation" x="170" y="322">接收时先算本地块，远端块就绪后逐块计算</text>
+
+    <rect x="166" y="340" width="114" height="120" rx="7" fill="#eaf1fb"/>
+    <rect x="280" y="340" width="228" height="120" rx="7" fill="#eaf4f1"/>
+    <rect x="508" y="340" width="114" height="120" rx="7" fill="#f0eafa"/>
+    <text class="phase" x="223" y="359">启动</text>
+    <text class="phase" x="394" y="359">稳态交叠</text>
+    <text class="phase" x="565" y="359">排空</text>
+    <path class="grid" d="M166 367V460M280 367V460M394 367V460M508 367V460M622 367V460M736 367V460M850 367V460M964 367V460"/>
+    <text class="label" x="58" y="395">跨卡通信</text>
+    <text class="label" x="58" y="441">矩阵乘</text>
+
+    <use href="#rx" x="168" y="373"/><text class="block comm-text" x="223" y="395">接收 1</text>
+    <use href="#rx" x="282" y="373"/><text class="block comm-text" x="337" y="395">接收 2</text>
+    <use href="#rx" x="396" y="373"/><text class="block comm-text" x="451" y="395">接收 3</text>
+    <use href="#local" x="168" y="419"/><text class="block local-text" x="204" y="441">本地 1</text>
+    <use href="#local" x="244" y="419"/><text class="block local-text" x="280" y="441">本地 2</text>
+    <use href="#remote" x="320" y="419"/><text class="block remote-text" x="356" y="441">远端 1</text>
+    <use href="#remote" x="396" y="419"/><text class="block remote-text" x="432" y="441">远端 2</text>
+    <use href="#local" x="472" y="419"/><text class="block local-text" x="508" y="441">本地 3</text>
+    <use href="#remote" x="548" y="419"/><text class="block remote-text" x="584" y="441">远端 3</text>
+  </g>
+
+  <g id="axis">
+    <path d="M166 494H978" fill="none" stroke="#62748b" stroke-width="1.5" marker-end="url(#arrow-axis)"/>
+    <path d="M166 490V498M280 490V498M394 490V498M508 490V498M622 490V498M736 490V498M850 490V498M964 490V498" fill="none" stroke="#62748b"/>
+    <text class="label" x="58" y="499">相对时间</text>
+    <text class="tick" x="166" y="517">0</text>
+    <text class="tick" x="280" y="517">1.5</text>
+    <text class="tick" x="394" y="517">3</text>
+    <text class="tick" x="508" y="517">4.5</text>
+    <text class="tick" x="622" y="517">6</text>
+    <text class="tick" x="736" y="517">7.5</text>
+    <text class="tick" x="850" y="517">9</text>
+    <text class="tick" x="964" y="517">10.5</text>
+  </g>
+</svg>

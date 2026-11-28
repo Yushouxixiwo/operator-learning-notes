@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>00 导读与学习路径 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html" aria-current="page"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch00" aria-labelledby="ch00-title">
+  <header class="chapter-header">
+    <span class="chapter-number">00</span>
+    <h1 id="ch00-title">导读与学习路径</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch00-按手头任务选择阅读路线">按手头任务选择阅读路线</a></li><li><a href="#ch00-软件栈与硬件的关系">软件栈与硬件的关系</a></li><li><a href="#ch00-入门术语">入门术语</a></li><li><a href="#ch00-实践补充两卡-allgather--matmul">实践补充：两卡 AllGather + MatMul</a></li><li><a href="#ch00-如何阅读版本与实验结论">如何阅读版本与实验结论</a></li></ul>
+  </details>
+  <div class="prose"><p>状态为 Markdown 评审稿。<a href="index.html#contents">返回知识体系大纲</a></p>
+<p>通算融合从一条数据依赖讲起。一张卡要计算一部分结果，所需的输入可能分布在其他卡上。常见参考路径是先完成整次通信，再启动计算。如果每块数据到达后都能独立参与计算，就可以在计算当前块的同时通信下一块，缩短整条路径中暴露出来的等待时间。能否缩短，以及能缩短多少，取决于数据依赖、通信和计算所用资源、分块开销与硬件拓扑。</p>
+<p>这套知识体系面向 PyPTO-Pro 框架开发者和通算融合算子开发者，也供负责模型集成、部署和验收的同事查阅。前半部分解释硬件、编程接口和实现路径，后半部分回答如何交付算子、如何接入具体引擎，以及怎样判断设备上的收益能否转化为整网收益。</p>
+<h2 id="ch00-按手头任务选择阅读路线">按手头任务选择阅读路线</h2>
+<table>
+<thead>
+<tr>
+<th>读者</th>
+<th>阅读顺序</th>
+<th>读完能做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一次接触通算融合</td>
+<td>01 通算融合基础 → 02 Ascend 950 → 03 计算编程 → 04 通信编程</td>
+<td>用两卡解释 rank、张量分片、结果归属和数据依赖，能在时间线中分别指出通信、等待和计算。动手时参考第 05 章和第 11 章。</td>
+</tr>
+<tr>
+<td>修改 PyPTO-Pro 框架</td>
+<td>02 硬件 → 03 计算编程与框架 → 04 通信编程 → 05 调测 → 06 算子出口</td>
+<td>从前端接口找到 IR、Pass、CodeGen 和运行时入口，明确接口变更需要补哪些编译、执行和多 rank 语义验证。涉及入网调用时再查第 09 章。</td>
+</tr>
+<tr>
+<td>开发或调优通算融合算子</td>
+<td>01 分片与通信语义 → 02 硬件 → 03–04 编程 → 05 开发与调测 → 06 算子出口</td>
+<td>写清算子规格，选择切分和流水方案，建立参考实现，准备两卡验证、精度对比和设备侧性能证据。选取实际模型规格时参考第 07–08 章。</td>
+</tr>
+<tr>
+<td>集成算子或评估整网收益</td>
+<td>07 训练与推理 → 08 引擎 → 09 入网与部署 → 10 整网测评</td>
+<td>定位模型替换点，配置整网对照实验，用推理时延与吞吐、训练 step time 等指标衡量替换收益。单算子结果可对照第 06 章。</td>
+</tr>
+</tbody>
+</table>
+<p>章节编号与后续更新统一在大纲里维护。<a href="index.html#contents">查看完整大纲</a></p>
+<h2 id="ch00-软件栈与硬件的关系">软件栈与硬件的关系</h2>
+<p>下图以一条使用 PyPTO-Pro 通算融合算子的调用路径为例。模型决定分片与输入规格，后端负责选择和接入算子，PyPTO-Pro 把算子定义编译成设备产物，运行时与通信组件分别提供执行和通信所需的能力。具体 API、构建方式与软硬件配套见第 03–05 章。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/programming_paradigm_overview.html">PyPTO-Pro 编程范式</a> · <a href="https://www.hiascend.com/productbulletins/detail/830">昇腾 CANN 9.2.0 发布公告</a> · <a href="https://gitcode.com/cann/hcomm">CANN HCOMM 官方仓库</a></p>
+<p><img src="assets/pypto-pro-software-stack.svg" alt="PyPTO-Pro 软件栈与 Ascend 950。模型引擎通过框架后端准备通信上下文并提交执行，PyPTO-Pro 编译生成的设备 Kernel 由 CANN 运行时加载。运行时下发设备任务，通信组件配置设备间互联所需资源。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>从这里查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型与引擎</td>
+<td>具体是哪一层、哪种并行方式、哪类请求或训练批次在调用算子。</td>
+</tr>
+<tr>
+<td>框架后端或算子封装</td>
+<td>注册、分派、参数传递、设备和 stream，以及当前走 eager 或图执行的哪条路径。</td>
+</tr>
+<tr>
+<td>PyPTO-Pro 编译与设备代码</td>
+<td>Tile 如何切分，Cube、Vector 与通信如何组织，源码经过哪些编译阶段。</td>
+</tr>
+<tr>
+<td>CANN 运行时与通信组件</td>
+<td>设备任务如何提交，通信组和所需资源如何建立，完成条件如何传递。</td>
+</tr>
+<tr>
+<td>Ascend 950 与设备间互联</td>
+<td>计算、访存和跨卡通信分别占用什么资源，设备型号和拓扑如何约束可用路径。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ch00-入门术语">入门术语</h2>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>阅读时先确认什么</th>
+<th>展开章节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rank / Process Group</td>
+<td>rank 是进程或组成员在相应通信域中的编号。区分全局 rank、组内 rank 和物理设备号。</td>
+<td>01、04</td>
+</tr>
+<tr>
+<td>张量分片 / Shard</td>
+<td>一张卡持有全局张量的哪一部分。标出切分维、全局 shape、本地 shape 和输出归属。</td>
+<td>01、07</td>
+</tr>
+<tr>
+<td>集合通信 / Collective</td>
+<td>一组 rank 按共同的操作语义交换或归约数据。先画出各 rank 操作前后的数据布局。</td>
+<td>01</td>
+</tr>
+<tr>
+<td>Tile / 通信 Chunk</td>
+<td>Tile 是计算或搬运时处理的数据块，Chunk 是一次通信分段。明确两者如何对应以及何时可以消费。</td>
+<td>01、03、04</td>
+</tr>
+<tr>
+<td>Tiling</td>
+<td>把张量切成适合硬件执行的块，并安排数据块在不同核和流水阶段间的分工。</td>
+<td>02、03</td>
+</tr>
+<tr>
+<td>通信完成与数据可见性</td>
+<td>核对相应 API 保证了哪一阶段的完成，以及对端在什么条件下可以读取数据。</td>
+<td>04</td>
+</tr>
+<tr>
+<td>Cube、Vector 与 UB</td>
+<td>Cube 与 Vector 对应不同的计算路径。资料中的 UB 可能指片上 Unified Buffer，也可能指互联 Unified Bus，阅读时看上下文。</td>
+<td>02、03</td>
+</tr>
+<tr>
+<td>IR / Pass / CodeGen</td>
+<td>IR 用于表示程序，Pass 分析或转换 IR，CodeGen 将编译结果转为下游可处理的代码或表示。</td>
+<td>03、04</td>
+</tr>
+<tr>
+<td>Baseline / 验收阈值</td>
+<td>Baseline 是用来做 A/B 的参考路径，验收阈值是判断结果是否达标的条件。记录采样边界、环境与比较对象。</td>
+<td>06、10</td>
+</tr>
+</tbody>
+</table>
+<p>集合通信术语与组语义可查 PyTorch 分布式文档，编程与存储术语可查 PyPTO-Pro 官方文档。<a href="https://docs.pytorch.org/docs/stable/distributed.html">PyTorch Distributed</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/programming_paradigm_overview.html">PyPTO-Pro 编程范式</a></p>
+<h2 id="ch00-实践补充两卡-allgather--matmul">实践补充：两卡 AllGather + MatMul</h2>
+<p>设两张卡各持有一块输入 <code>A₀</code>、<code>A₁</code>，形状均为 <code>[M, K]</code>。rank <code>r</code> 上的权重分片 <code>Bᵣ</code> 形状为 <code>[K, N]</code>。按 rank 顺序沿行拼接输入后，rank <code>r</code> 计算 <code>Cᵣ = Concat(A₀, A₁) @ Bᵣ</code>，输出形状为 <code>[2M, N]</code>。这个布局下，本地输入可以立即参与计算，远端输入可以在到达并满足同步条件后逐块参与计算。<a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/README.md">Ascend C AllGather + MatMul 样例</a></p>
+<p>读到相关章节时，可以用同一个例子核对四个问题。</p>
+<ol>
+<li><strong>分片与依赖</strong>。各 rank 开始时拥有什么，哪些输出行依赖远端输入？</li>
+<li><strong>实现与调测</strong>。本地计算能从哪里启动，远端数据就绪后由谁消费，接收缓冲何时可以复用？</li>
+<li><strong>算子出口</strong>。融合实现与串行参考实现的结果怎样比对，设备侧需要采集哪些数据来判断收益？</li>
+<li><strong>入网 A/B</strong>。目标模型的并行布局和 shape 分布是否匹配，替换后关键路径、时延或吞吐怎样变化？</li>
+</ol>
+<p>第 11 章会汇总这条实践路径。动手前可以先对照算子参考实现，确认接口、布局和当前版本的支持边界。<a href="https://github.com/hicann/ops-transformer/blob/master/mc2/all_gather_matmul/README.md">CANN AllGatherMatmul 参考实现</a> · <a href="https://gitcode.com/cann/pypto-gym">PyPTO-Gym 官方仓库</a></p>
+<h2 id="ch00-如何阅读版本与实验结论">如何阅读版本与实验结论</h2>
+<ul>
+<li>查能力时先核对设备型号、CANN 与 PyPTO-Pro 版本、源码标签或提交，以及所用的执行入口。发布公告用于核对公开支持范围，具体实现行为结合对应版本源码和验证记录阅读。<a href="https://pypto.gitcode.com/">PyPTO 官方文档</a> · <a href="https://www.hiascend.com/productbulletins/detail/830">昇腾 CANN 9.2.0 发布公告</a></li>
+<li>看性能时先确认测量边界。设备任务耗时用于判断算子执行，整网则有自己的采样窗口、负载和验收指标。复现实验时记录设备型号、软件版本、设备映射和所用测试入口。<a href="https://www.hiascend.com/en-sg/document/detail/en/mindstudio/2610/TITools/msProf/docs/en/quick_start/msprof_quick_start.md">MindStudio msProf 快速入门</a></li>
+</ul>
+<p>下一章从两卡上的张量分片与通信语义开始。<a href="01-通算融合基础.html">第 01 章《通算融合基础》</a></p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>下一章</span><a href="01-通算融合基础.html"><span>通算融合基础</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>

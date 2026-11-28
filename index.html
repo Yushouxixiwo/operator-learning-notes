@@ -35,16 +35,17 @@ footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);f
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="./">OPERATOR LEARNING NOTES</a><a href="https://github.com/Yushouxixiwo/operator-learning-notes" target="_blank" rel="noopener">GitHub ↗</a></div></header>
-<section class="hero"><div class="wrap"><div class="eyebrow">学习目录 / Learning index</div><h1>从理解算子，<br>到理解系统。</h1><p class="lead">用循序讲解、公式推演和交互实验，学习注意力算子、状态更新，以及通信与计算的协同优化。</p><div class="count">专题 2 个　·　交互微课与实验室 4 个　·　持续整理中</div></div></section>
+<section class="hero"><div class="wrap"><div class="eyebrow">学习目录 / Learning index</div><h1>从理解算子，<br>到理解系统。</h1><p class="lead">用循序讲解、公式推演和交互实验，学习注意力算子、状态更新，以及通信与计算的协同优化。</p><div class="count">专题 2 个　·　交互微课与实验室 4 个　·　系统课程 1 套　·　持续整理中</div></div></section>
 <main class="wrap">
 <div class="section-head"><h2>按主题学习</h2><p>每个专题可独立阅读；先修和预计时间见卡片。</p></div>
 <div class="grid">
 <a class="card" href="course.html"><span class="tag">01 / Attention · KDA</span><h3>从 Attention 走到 KDA</h3><p>从标准 Attention、FlashAttention 与线性 Attention 出发，逐步理解 Delta Rule、Gated DeltaNet、Kimi Delta Attention，以及 Decode / Prefill 的实现思路。</p><div class="meta"><span class="pill">循序微课</span><span class="pill">7 节</span><span class="pill">约 30 分钟</span></div><span class="go">开始学习 →</span></a>
 <a class="card" href="lab.html"><span class="tag">01 / Interactive Lab</span><h3>KDA：记忆的时间尺度</h3><p>交互观察逐通道衰减与 Delta Rule 状态更新，比较 Decode 和 Prefill 的优化路线，并浏览 PyPTO / Pro 实现思路。</p><div class="meta"><span class="pill">动手实验</span><span class="pill">KDA</span><span class="pill">需先了解基本公式</span></div><span class="go">打开 KDA 实验室 →</span></a>
 <a class="card" href="flash-attention.html"><span class="tag">01 / FlashAttention</span><h3>FlashAttention：分块也能算对</h3><p>从加权平均开始，用逐块实验理解在线 softmax、最大值 m、分母 l、分子 a，以及为什么重缩放能保持结果不变。</p><div class="meta"><span class="pill">独立专题</span><span class="pill">约 15 分钟</span><span class="pill">衔接线性 Attention / KDA</span></div><span class="go">打开 FlashAttention 微课 →</span></a>
+<a class="card" href="communication/index.html"><span class="tag">02 / Communication · Systematic Course</span><h3>PyPTO-Pro 通算融合知识体系</h3><p>从通算基础与 Ascend 950 硬件，到 PyPTO-Pro 通信编程、算子开发调测、模型集成和整网验收，按三个阶段系统学习。</p><div class="meta"><span class="pill">12 个章节（含导读）</span><span class="pill">全书搜索</span><span class="pill">配套图解</span></div><span class="go">进入通算知识体系 →</span></a>
 <a class="card" href="mc2-study.html"><span class="tag">02 / Communication × Compute</span><h3>通算融合算子 MC²</h3><p>学习如何将通信与计算切成小块并安排流水并行，了解 Matmul + 集合通信、MoE Dispatch / Combine 的应用和性能边界。</p><div class="meta"><span class="pill">入门微课</span><span class="pill">约 10 分钟</span><span class="pill">Ascend C / CANN</span></div><span class="go">学习 MC² →</span></a>
 </div>
-<div class="next"><strong>建议路线</strong><p>初学者可先读 Attention 基础，再打开 FlashAttention 专题，随后继续线性 Attention 与 KDA；MC² 是独立的系统性能专题，需要矩阵计算与集合通信的基础。</p></div>
+<div class="next"><strong>建议路线</strong><p>初学者可先读 Attention 基础，再打开 FlashAttention 专题，随后继续线性 Attention 与 KDA；通算方向先读 MC² 入门，再进入 PyPTO-Pro 通算融合知识体系，按基础与硬件 → 框架与开发 → 集成与验收的顺序学习。</p></div>
 </main>
 <footer><div class="wrap">Operator Learning Notes · 交互中的数值示例用于教学；具体 API 与性能请以对应平台文档和实测为准。</div></footer>
 </body></html>

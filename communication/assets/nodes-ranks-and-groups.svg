@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="436" viewBox="0 0 1040 436" role="img" aria-labelledby="title description">
+  <title id="title">节点、NPU、rank 和通信域</title>
+  <desc id="description">节点 A 包含进程的全局 rank 0、1，分别绑定本机 NPU 0、1。节点 B 包含全局 rank 2、3，分别绑定本机 NPU 0、1。四个进程组成默认通信域。子通信域包含全局 rank 0 和 2，组内 rank 分别是 0 和 1。</desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .note { font-size: 16px; fill: #485970; }
+      .domain { font-size: 17px; font-weight: 700; fill: #315b9a; }
+      .node { font-size: 18px; font-weight: 700; }
+      .rank { font-size: 17px; font-weight: 700; }
+      .device { font-size: 15px; fill: #485970; }
+      .group-rank { font-size: 15px; font-weight: 700; fill: #205f57; }
+      .group { font-size: 16px; font-weight: 700; fill: #205f57; }
+      .group-meta { font-size: 15px; fill: #205f57; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="435" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">节点、NPU、rank 和通信域</text>
+  <text class="subtitle" x="37" y="78">两台服务器、四张 NPU，每个进程绑定一张卡。</text>
+
+  <rect x="36" y="104" width="968" height="274" rx="16" fill="#f2f6fc" stroke="#ccdcef"/>
+  <text class="domain" x="58" y="134">默认通信域</text>
+  <text class="subtitle" x="162" y="134">全局 rank 0、1、2、3</text>
+
+  <g id="node-a">
+    <rect x="58" y="152" width="450" height="155" rx="12" fill="#fff" stroke="#dbe4f0"/>
+    <text class="node" x="77" y="181">节点 A</text>
+    <rect x="77" y="193" width="197" height="94" rx="8" fill="#e8f5f1" stroke="#81bcad" stroke-width="1.5"/>
+    <rect x="291" y="193" width="197" height="94" rx="8" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="rank" x="93" y="219">进程 · 全局 rank 0</text>
+    <text class="device" x="93" y="244">绑定本机 NPU 0</text>
+    <text class="group-rank" x="93" y="267">子组内 rank 0</text>
+    <text class="rank" x="307" y="219">进程 · 全局 rank 1</text>
+    <text class="device" x="307" y="244">绑定本机 NPU 1</text>
+  </g>
+
+  <g id="node-b">
+    <rect x="532" y="152" width="450" height="155" rx="12" fill="#fff" stroke="#dbe4f0"/>
+    <text class="node" x="551" y="181">节点 B</text>
+    <rect x="551" y="193" width="197" height="94" rx="8" fill="#e8f5f1" stroke="#81bcad" stroke-width="1.5"/>
+    <rect x="765" y="193" width="197" height="94" rx="8" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="rank" x="567" y="219">进程 · 全局 rank 2</text>
+    <text class="device" x="567" y="244">绑定本机 NPU 0</text>
+    <text class="group-rank" x="567" y="267">子组内 rank 1</text>
+    <text class="rank" x="781" y="219">进程 · 全局 rank 3</text>
+    <text class="device" x="781" y="244">绑定本机 NPU 1</text>
+  </g>
+
+  <path d="M175 287V327M649 287V327" fill="none" stroke="#247368" stroke-width="2" stroke-dasharray="4 4"/>
+  <rect x="77" y="327" width="671" height="34" rx="7" fill="#dcefe8" stroke="#81bcad"/>
+  <text class="group" x="93" y="349">子通信域</text>
+  <text class="group-meta" x="182" y="349">成员是全局 rank 0、2</text>
+  <text class="group-meta" x="471" y="349">组内重新编号为 0、1</text>
+
+  <circle cx="44" cy="404" r="4" fill="#5d728f"/>
+  <text class="note" x="58" y="409">设备号按本机编号。通信域按成员划分，可以选自不同节点。</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="420" viewBox="0 0 1040 420" role="img" aria-labelledby="title description">
+  <title id="title">为什么分片后会有通信</title>
+  <desc id="description">沿 K 切分时，两张卡各自算出的部分和覆盖同一输出位置，跨卡相加才能完成结果。沿 N 切分时，各 rank 在已经持有完整输入的条件下算出各自的输出列；如果下游也按这些列分片，可以在本卡继续。</desc>
+  <defs>
+    <marker id="arrow-teal" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#247368"/>
+    </marker>
+    <marker id="arrow-local" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#536987"/>
+    </marker>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .note { font-size: 16px; fill: #485970; }
+      .panel-title { font-size: 21px; font-weight: 700; }
+      .hint { font-size: 15px; fill: #485970; }
+      .rank { font-size: 15px; font-weight: 700; }
+      .formula { font-size: 18px; font-weight: 700; }
+      .result { font-size: 17px; font-weight: 700; }
+      .blue { fill: #315b9a; }
+      .purple { fill: #7046b0; }
+      .teal { fill: #205f57; }
+      .line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="419" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">为什么分片后会有通信</text>
+  <text class="subtitle" x="37" y="78">同一层 Y = X × W 的两种分工。K 是求和维，N 是输出列维。</text>
+
+  <g id="split-k">
+    <rect x="36" y="108" width="474" height="252" rx="16" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="panel-title" x="58" y="143">沿 K 切分</text>
+    <text class="hint" x="58" y="169">两张卡为同一批输出位置计算部分和。</text>
+    <rect x="58" y="188" width="204" height="65" rx="9" fill="#e9f2ff" stroke="#cadcf5"/>
+    <rect x="284" y="188" width="204" height="65" rx="9" fill="#f2eafa" stroke="#e0d0f3"/>
+    <text class="rank blue" x="160" y="211" text-anchor="middle">Rank 0</text>
+    <text class="formula blue" x="160" y="237" text-anchor="middle">P₀ = X₀ × W₀</text>
+    <text class="rank purple" x="386" y="211" text-anchor="middle">Rank 1</text>
+    <text class="formula purple" x="386" y="237" text-anchor="middle">P₁ = X₁ × W₁</text>
+    <path class="line" d="M160 254V270H386V254" stroke="#247368"/>
+    <path class="line" d="M273 270V294" stroke="#247368" marker-end="url(#arrow-teal)"/>
+    <rect x="58" y="298" width="430" height="42" rx="8" fill="#e4f3ed" stroke="#bdded4"/>
+    <text class="result teal" x="273" y="325" text-anchor="middle">跨卡归约得到 Y = P₀ + P₁</text>
+  </g>
+
+  <g id="split-n">
+    <rect x="530" y="108" width="474" height="252" rx="16" fill="#f5f8fc" stroke="#dbe4f0"/>
+    <text class="panel-title" x="552" y="143">沿 N 切分</text>
+    <text class="hint" x="552" y="169">每卡已有完整 X，各自算一组输出列。</text>
+    <rect x="552" y="188" width="204" height="65" rx="9" fill="#e9f2ff" stroke="#cadcf5"/>
+    <rect x="778" y="188" width="204" height="65" rx="9" fill="#f2eafa" stroke="#e0d0f3"/>
+    <text class="rank blue" x="654" y="211" text-anchor="middle">Rank 0</text>
+    <text class="formula blue" x="654" y="237" text-anchor="middle">Y₀ = X × W₀</text>
+    <text class="rank purple" x="880" y="211" text-anchor="middle">Rank 1</text>
+    <text class="formula purple" x="880" y="237" text-anchor="middle">Y₁ = X × W₁</text>
+    <path class="line" d="M654 254V294" stroke="#536987" marker-end="url(#arrow-local)"/>
+    <path class="line" d="M880 254V294" stroke="#536987" marker-end="url(#arrow-local)"/>
+    <rect x="552" y="298" width="204" height="42" rx="8" fill="#e9f2ff" stroke="#cadcf5"/>
+    <rect x="778" y="298" width="204" height="42" rx="8" fill="#f2eafa" stroke="#e0d0f3"/>
+    <text class="result blue" x="654" y="325" text-anchor="middle">本卡继续用 Y₀</text>
+    <text class="result purple" x="880" y="325" text-anchor="middle">本卡继续用 Y₁</text>
+  </g>
+
+  <circle cx="44" cy="389" r="4" fill="#5d728f"/>
+  <text class="note" x="58" y="394">右图下游沿用相同的列分片，所以这一步可以在本地接续。</text>
+</svg>

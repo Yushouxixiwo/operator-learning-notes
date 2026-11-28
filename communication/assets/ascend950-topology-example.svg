@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="325" viewBox="0 0 1040 325" role="img" aria-labelledby="title description">
+  <title id="title">单机拓扑示意</title>
+  <desc id="description">假设一台服务器有两个 UB 直连组，每组两台设备。组内通过 Unified Bus 直接连接，示例中的组间通信走 SYS 路径。</desc>
+  <defs>
+    <style>
+      text { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif; fill: #14223a; }
+      .title { font-size: 29px; font-weight: 700; }
+      .subtitle, .detail { font-size: 15px; fill: #485970; }
+      .heading { font-size: 21px; font-weight: 700; }
+      .npu { font-size: 16px; font-weight: 700; }
+      .note { font-size: 16px; fill: #485970; }
+      .blue { fill: #315b9a; }
+      .teal { fill: #205f57; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1039" height="324" rx="24" fill="#fff" stroke="#dbe3ee"/>
+  <text class="title" x="36" y="49">单机拓扑示意</text>
+  <text class="subtitle" x="37" y="78">假设一台服务器有两个直连组，组内与跨组走不同的路径。</text>
+
+  <g id="group-a">
+    <rect x="36" y="110" width="414" height="145" rx="16" fill="#f0f6ff" stroke="#d4e3f8"/>
+    <text class="heading blue" x="58" y="145">直连组 A</text>
+    <text class="detail" x="164" y="145">组内 Unified Bus</text>
+    <path d="M143 192V176H343V192" fill="none" stroke="#88aad3" stroke-width="2"/>
+    <rect x="58" y="192" width="170" height="39" rx="8" fill="#fff" stroke="#c8dcf5"/>
+    <rect x="258" y="192" width="170" height="39" rx="8" fill="#fff" stroke="#c8dcf5"/>
+    <text class="npu blue" x="143" y="217" text-anchor="middle">设备 A0</text>
+    <text class="npu blue" x="343" y="217" text-anchor="middle">设备 A1</text>
+  </g>
+
+  <g id="system-path">
+    <path d="M450 182H590" fill="none" stroke="#70829b" stroke-width="2" stroke-dasharray="5 4"/>
+    <rect x="472" y="168" width="96" height="30" rx="7" fill="#fff" stroke="#dbe3ee"/>
+    <text class="npu" x="520" y="188" text-anchor="middle">SYS</text>
+    <text class="detail" x="520" y="223" text-anchor="middle">跨组路径</text>
+  </g>
+
+  <g id="group-b">
+    <rect x="590" y="110" width="414" height="145" rx="16" fill="#edf7f3" stroke="#d1e8df"/>
+    <text class="heading teal" x="612" y="145">直连组 B</text>
+    <text class="detail" x="718" y="145">组内 Unified Bus</text>
+    <path d="M697 192V176H897V192" fill="none" stroke="#83b8aa" stroke-width="2"/>
+    <rect x="612" y="192" width="170" height="39" rx="8" fill="#fff" stroke="#c7e3d9"/>
+    <rect x="812" y="192" width="170" height="39" rx="8" fill="#fff" stroke="#c7e3d9"/>
+    <text class="npu teal" x="697" y="217" text-anchor="middle">设备 B0</text>
+    <text class="npu teal" x="897" y="217" text-anchor="middle">设备 B1</text>
+  </g>
+
+  <circle cx="44" cy="292" r="4" fill="#5d728f"/>
+  <text class="note" x="58" y="297">依赖 UB 直连的算子应根据所在环境的拓扑选择设备。</text>
+</svg>

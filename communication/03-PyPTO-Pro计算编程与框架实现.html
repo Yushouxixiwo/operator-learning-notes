@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 PyPTO-Pro 计算编程与框架实现 · PyPTO-Pro 通算融合知识体系</title>
+  <link rel="stylesheet" href="report.css">
+  <script src="report.js" defer></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">跳到正文</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="sidebar-title" href="index.html">PyPTO-Pro 通算融合</a>
+    <a href="../mc2-study.html" class="mobile-nav">← 通算融合入门</a><a href="../index.html" class="mobile-nav">← 总学习目录</a><a class="mobile-nav" href="index.html#contents">目录</a>
+    <div class="search" role="search">
+      <label for="query">搜索全书</label>
+      <input id="query" type="search" placeholder="如 URMA、TPOT、回退" autocomplete="off" aria-controls="search-results">
+      <p id="search-status" class="search-status" aria-live="polite"></p>
+      <ul id="search-results" class="search-results"></ul>
+    </div>
+    <nav class="chapter-nav" aria-label="章节导航"><section class="group"><p>通算融合与硬件</p><ul><li><a href="00-导读与学习路径.html"><span class="chapter-number">00</span><span>导读与学习路径</span></a></li><li><a href="01-通算融合基础.html"><span class="chapter-number">01</span><span>通算融合基础</span></a></li><li><a href="02-Ascend950硬件与通算能力.html"><span class="chapter-number">02</span><span>Ascend 950 硬件与通算能力</span></a></li></ul></section><section class="group"><p>框架与算子开发</p><ul><li><a href="03-PyPTO-Pro计算编程与框架实现.html" aria-current="page"><span class="chapter-number">03</span><span>PyPTO-Pro 计算编程与框架实现</span></a></li><li><a href="04-PyPTO-Pro通算融合与通信编程.html"><span class="chapter-number">04</span><span>PyPTO-Pro 通算融合与通信编程</span></a></li><li><a href="05-算子开发构建与调测.html"><span class="chapter-number">05</span><span>算子开发、构建与调测</span></a></li><li><a href="06-算子出口标准与理论性能分析.html"><span class="chapter-number">06</span><span>算子出口标准与理论性能分析</span></a></li></ul></section><section class="group"><p>模型集成与整网验收</p><ul><li><a href="07-大模型训练与推理基础.html"><span class="chapter-number">07</span><span>大模型训练与推理基础</span></a></li><li><a href="08-推理与训练引擎.html"><span class="chapter-number">08</span><span>推理与训练引擎</span></a></li><li><a href="09-算子入网集成与部署.html"><span class="chapter-number">09</span><span>算子入网集成与部署</span></a></li><li><a href="10-整网测评与入网验收.html"><span class="chapter-number">10</span><span>整网测评与入网验收</span></a></li><li><a href="11-贯穿案例与附录.html"><span class="chapter-number">11</span><span>贯穿案例与附录</span></a></li></ul></section></nav>
+  </aside>
+  <main id="main">
+    
+<article class="chapter" id="ch03" aria-labelledby="ch03-title">
+  <header class="chapter-header">
+    <span class="chapter-number">03</span>
+    <h1 id="ch03-title">PyPTO-Pro 计算编程与框架实现</h1>
+  </header>
+  <details class="section-links">
+    <summary>本章小节</summary>
+    <ul><li><a href="#ch03-1-pypto-tensor-与-pypto-pro">1. PyPTO Tensor 与 PyPTO-Pro</a></li><li><a href="#ch03-2-计算如何落到设备上">2. 计算如何落到设备上</a></li><li><a href="#ch03-3-从一个分块-matmul-看编译链路">3. 从一个分块 MatMul 看编译链路</a></li><li><a href="#ch03-4-ascend-950-的通信能力怎样接入-pypto-pro">4. Ascend 950 的通信能力怎样接入 PyPTO-Pro</a></li><li><a href="#ch03-5-从哪里查源码和验证证据">5. 从哪里查源码和验证证据</a></li></ul>
+  </details>
+  <div class="prose"><p>Markdown 评审稿。<a href="index.html#contents">知识体系大纲</a> · <a href="02-Ascend950硬件与通算能力.html">第 02 章《Ascend 950 硬件与通算能力》</a></p>
+<p>同一个 MatMul 算法落到 Ascend 950 上，开发者要决定每个核处理哪些输出、输入从哪级存储搬入、累加结果什么时候写回。若输入来自别的 rank，还要决定通信由谁发起，以及远端数据什么时候能进入本卡计算流水。本章先把单卡计算和编译路径讲清楚，再把 Ascend 950 的通信能力接到这条路径上。</p>
+<h2 id="ch03-1-pypto-tensor-与-pypto-pro">1. PyPTO Tensor 与 PyPTO-Pro</h2>
+<p>PyPTO 提供 Tensor 和 Pro 两种编程模式。两者都可以用 Python 表达计算，主要区别在于开发者需要直接组织哪些执行细节。<a href="https://pypto.gitcode.com/guide/introduction.html">PyPTO 官方简介</a></p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>开发者主要描述什么</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyPTO Tensor</td>
+<td>Tensor 运算、依赖、循环，以及需要时的 Tiling 配置。框架将高层表达降到设备执行。</td>
+<td>快速表达模型子图或融合算子，优先验证算法和功能。</td>
+</tr>
+<tr>
+<td>PyPTO-Pro</td>
+<td>设备上运行的 Kernel、核间分工、GM Tensor 和片上 Tile 的搬运与计算，以及同步和流水。</td>
+<td>需要控制片上存储、Cube/Vector 协作、搬运路径或设备侧通信的算子。</td>
+</tr>
+</tbody>
+</table>
+<p>PyPTO-Pro 的 <strong>Host</strong> 部分负责准备输入、输出和工作空间，计算或传入 Tiling 参数，并指定启动规模和 Stream。<strong>Device</strong> 部分是 Kernel。在 JIT 路径中，用 <code>@pypto_pro.language.jit()</code> 声明它，再由 Host 下发。Kernel 在 NPU 上按核索引确定本核负责的数据，完成搬运、计算和写回。以纯 Cube Kernel 为例，Host 按输出任务数设置 <code>block_dim</code>，Device 可用 <code>pl.get_block_num()</code> 获取实际生效的 Block 数，再据此分配任务。混合 Kernel 还要按目标架构安排 AIC 和 AIV 的分工。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/kernel_function.html">PyPTO-Pro Kernel 核函数</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/docs/zh/guide/programming_guide/pro/development/tiling/multi_core_tiling.md">PyPTO-Pro 多核 Tiling</a></p>
+<h2 id="ch03-2-计算如何落到设备上">2. 计算如何落到设备上</h2>
+<h3 id="ch03-21-tensortile-与-tiling">2.1 Tensor、Tile 与 Tiling</h3>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>写 Kernel 时要明确什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tensor</td>
+<td>GM 中的数据视图。确认 shape、dtype、stride 或布局，以及读写位置。子视图的偏移决定实际访问的是哪一段数据。</td>
+</tr>
+<tr>
+<td>Tile</td>
+<td>面向片上存储和运算的数据块。确认形状、dtype、存储空间和布局，例如 Cube 输入、累加器或 Vector 侧 Tile。</td>
+</tr>
+<tr>
+<td>有效 shape</td>
+<td>某次搬运或计算中实际有效的范围。张量尺寸不能整除 Tile 时，边界块需要匹配有效范围和写回位置。Tile 的容量和本次有效范围是两个需要分别核对的量。</td>
+</tr>
+<tr>
+<td>Tiling</td>
+<td>先决定各逻辑核负责的输出范围，再决定核内分块、数据复用和片上存储安排。读 Tensor 的偏移、算 Tile 的边界和写结果的位置都应与这个分工一致。</td>
+</tr>
+</tbody>
+</table>
+<p>先根据输入、输出和累加类型选 Tile，再按存储空间分别核算一次要放哪些块。若同时保留当前块和下一块以便预取，还要为两份数据安排空间和同步。相同 shape 可以采用不同的访问布局。GM 中的连续或转置视图、片上 Cube 的分形布局，以及尾块有效 shape 都会影响搬运和计算是否匹配。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/programming_paradigm_overview.html">PyPTO-Pro 编程范式</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">Cube 计算与尾块处理</a></p>
+<h3 id="ch03-22-cubevector-与-ai-cpu-怎么分工">2.2 Cube、Vector 与 AI CPU 怎么分工</h3>
+<table>
+<thead>
+<tr>
+<th>执行方式</th>
+<th>适合处理的问题</th>
+<th>开发时先看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AIC / Cube</td>
+<td>规整的矩阵乘和乘加。</td>
+<td><code>M/N/K</code> 切分，输入 Tile 的片上布局，累加类型与写回路径。</td>
+</tr>
+<tr>
+<td>AIV / Tile SIMD</td>
+<td>对规整数据块做逐元素计算、归约和格式处理。</td>
+<td>Tile 有没有连续访问，搬入、计算和搬出如何衔接。</td>
+</tr>
+<tr>
+<td>AIV / Reg SIMD</td>
+<td>在矢量寄存器层组合细粒度计算。</td>
+<td>Reg 装载与写回，掩码和尾部有效元素。</td>
+</tr>
+<tr>
+<td>AIV / SIMT</td>
+<td>用线程索引表达间接访问、分支或原子更新等。</td>
+<td>线程分工、访存模式、分支与相应的同步范围。</td>
+</tr>
+<tr>
+<td>AI CPU</td>
+<td>元数据生成、规划等适合在设备侧以 CPU 方式执行的逻辑。</td>
+<td>输入输出元数据、所用 AI CPU 编程入口，以及跟后续 AI Core 任务的依赖。</td>
+</tr>
+</tbody>
+</table>
+<p>SPMD 描述多个逻辑核如何执行同一个 Kernel 并处理不同数据。SIMD 和 SIMT 描述一个执行域内如何并行处理数据。一个 CV（Cube–Vector）混合 Kernel 可以用 Cube 算矩阵乘，用 Vector 做后处理，由两段共享的数据及同步规则把它们接起来。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/programming_paradigm_overview.html">PyPTO-Pro 编程范式</a> · <a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 发布公告</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md">CV 融合计算指南</a></p>
+<h3 id="ch03-23-同步要看依赖在哪一层">2.3 同步要看依赖在哪一层</h3>
+<ul>
+<li><strong>核内搬运与计算。</strong> 同一个 Tile 可能经不同硬件流水写入和读出。使用 <code>auto_mutex=True</code> 时，框架依据可识别的 TileGroup 及 mutex 元数据插入核内同步。采用显式模式时，由 Kernel 表达相关流水之间的先后关系。<a href="https://pypto.gitcode.com/guide/introduction.html">PyPTO 官方简介</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/docs/zh/guide/programming_guide/pro/development/cube_computation.md">Cube 同步指南</a></li>
+<li><strong>本卡的 Cube 与 Vector。</strong> CV 自动并行流水通过 Stage 和共享 Buffer 表达跨核交接。自动变换适用于按接口约定组织的 Stage 和缓冲区，调试时可以检查生成的 Stage 排布和同步。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/advanced_programming/auto_parallel_pipeline.html">PyPTO-Pro 自动 CV 并行流水</a></li>
+<li><strong>跨卡通信与本卡消费。</strong> 远端传输何时完成、数据何时可读，以通信接口约定为准。如果由 AIV 确认数据就绪、由 AIC 消费，仍需在本卡建立 AIV 到 AIC 的交接。跨卡完成与本卡核间依赖需要各自核对。<a href="https://github.com/hicann/asc-comm/blob/master/examples/aicore/ain/02_all_gather_matmul/ain_blaze_agmm_flow.md">Ascend C AIN + Blaze 的完成与核间通知</a></li>
+</ul>
+<h2 id="ch03-3-从一个分块-matmul-看编译链路">3. 从一个分块 MatMul 看编译链路</h2>
+<h3 id="ch03-31-先读-kernel-做了什么">3.1 先读 Kernel 做了什么</h3>
+<p>把官方指南的单输出 Tile 示例扩展成一个四 Block 的教学例。取 <code>A[256, 384]</code> 和 <code>B[384, 256]</code>，输入为 FP16，累加器和输出 <code>C[256, 256]</code> 为 FP32。沿 <code>M/N</code> 各切两块，得到四个独立的 <code>128 × 128</code> 输出任务。在四个 Block 均生效时，Block <code>b</code> 负责输出 Tile <code>(b // 2, b % 2)</code>。例如 Block 2 写 <code>C[128:256, 0:128]</code>，只读取 A 的这 128 行和 B 的前 128 列。实际算子按生效的 Block 数分配任务，允许一个 Block 依次处理多块。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/docs/zh/guide/programming_guide/pro/development/tiling/multi_core_tiling.md">PyPTO-Pro 多核 Tiling</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">PyPTO-Pro Cube 计算</a></p>
+<p>核内再沿 <code>K</code> 切三段，起点依次是 0、128 和 256。每轮从 A 取 <code>128 × 128</code> 的列切片，从 B 取相同 K 范围的行切片。三个部分积依次写入同一个 L0C 累加器，最后只写回一次输出。下面以 <code>m0</code>、<code>n0</code> 表示这个 Block 的输出行、列起点。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">PyPTO-Pro Cube 计算中的 K 维分块示例</a></p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>当前块的数据路径</th>
+<th>阅读时要核对的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>搬入</td>
+<td>从 GM 读取 <code>A[m0:m0+128, k:k+128]</code> 与 <code>B[k:k+128, n0:n0+128]</code>，经 L1 搬到 L0A/L0B。</td>
+<td>两个输入取相同的 K 区间，搬入布局符合 Cube 的要求。</td>
+</tr>
+<tr>
+<td>计算</td>
+<td>对第一块用 <code>pl.matmul</code> 写入 L0C，后两块用 <code>pl.matmul_acc</code> 累加到同一个 L0C。</td>
+<td>累加器的初始化时机、dtype，以及是否跨正确的 <code>K</code> 块累加。</td>
+</tr>
+<tr>
+<td>写回</td>
+<td>三块均累加完成后，把输出 Tile 从累加器写回 GM。</td>
+<td>每个逻辑 Block 写到自己的输出位置，尾块只写有效范围。</td>
+</tr>
+</tbody>
+</table>
+<p>对于非整除的规格，先分别计算 M、N、K 轴尾块的有效范围，再检查剩余元素的加载、计算边界与写回。比如把 N 改为 250，最右边的输出 Tile 只有 122 列有效。是否仍用同样大小的物理 Tile，以及怎样填充和写回，以具体操作的布局与尾块约束为准。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_computation.html">PyPTO-Pro Cube 尾块处理</a></p>
+<h3 id="ch03-32-前端irpass-和-codegen">3.2 前端、IR、Pass 和 CodeGen</h3>
+<p>下表链接到 PyPTO 官方公开仓库的参考提交 <code>2fe03ede</code>。阅读与安装包配套的版本时，可用相同的步骤定位同步 Pass、源码变换和编译产物。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/compilation_and_execution/JIT_compilation.html">PyPTO-Pro JIT 编译</a></p>
+<p><img src="assets/pypto-pro-matmul-compile.svg" alt="分块 MatMul 的 JIT 路径。Host 绑定参数，前端解析 DSL 并生成 Pro IR，编译器按配置插入同步，由 CCE CodeGen 生成设备源码。BiSheng 编译后，Host Launcher 在指定 Stream 下发 Device Kernel。" decoding="async" /></p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>用这个 MatMul 看什么</th>
+<th>公开源码入口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>参数绑定和前端解析</td>
+<td><code>@pl.jit</code> 绑定启动参数与编译特化信息。Parser 按目标执行域解析 Python DSL，检查参数类型、内存空间及相关约束。</td>
+<td><a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/jit.py">JIT 入口</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/kernel.py">Kernel 解析入口</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/language/parser/_ast_parser.py">AST Parser</a></td>
+</tr>
+<tr>
+<td>Pro IR</td>
+<td>检查搬入、矩阵乘、累加和写回是否表达为正确的操作，Tensor/Tile 类型、控制流与地址偏移是否保留。</td>
+<td><a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/ir/builder.py">IR Builder</a> · <a href="https://github.com/hicann/pypto/tree/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/ir/op">IR 操作定义</a></td>
+</tr>
+<tr>
+<td>变换与同步</td>
+<td>自动 CV 流水启用时会产生变换后的 Kernel 源码。设定 <code>auto_mutex</code> 时，编译路径对需要的执行域调用 IR 同步插入 Pass。</td>
+<td><a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/pipeline/_transformer.py">CV 流水变换</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/framework/src/interface/ir/transforms/insert_sync.cpp">IR 同步插入</a></td>
+</tr>
+<tr>
+<td>CCE CodeGen</td>
+<td>从 IR 生成 <code>kernel.cpp</code>，检查 Cube/Vector 目标、内存布局、搬运与计算调用，以及同步位置。</td>
+<td><a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/framework/src/interface/pypto_pro/codegen/cce/cce_codegen.cpp">Pro CCE CodeGen</a></td>
+</tr>
+<tr>
+<td>编译、加载和启动</td>
+<td>JIT 构建启动包装并调用 BiSheng。运行时加载编译结果，按当前 Stream、启动规模和参数下发设备任务。</td>
+<td><a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/jit.py">JIT 编译和下发</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/platform.py">平台与架构映射</a></td>
+</tr>
+</tbody>
+</table>
+<p>对照同一个输出 Tile 检查各层。前端应保留 A 的 <code>[m0, k]</code>、B 的 <code>[k, n0]</code> 两组偏移，以及首轮初始化、后续累加的控制流。IR 和同步变换能看出搬入与计算的依赖。生成的 <code>kernel.cpp</code> 可进一步核对循环、Cube 调用和最终的写回位置。若只有某个 Block 出现错位，还要对照 Launcher 下发的参数与 Device 计算的 <code>m0/n0</code>。最终用设备侧结果验证实际写回和数值。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/functional_debugging.html">PyPTO-Pro 功能调试</a></p>
+<h3 id="ch03-33-jit离线交付和编译产物">3.3 JIT、离线交付和编译产物</h3>
+<ul>
+<li><strong>JIT</strong> 适合开发、调试与性能迭代。同一个 Kernel 对象在进程内按编译签名复用实例。标为 <code>STATIC</code> 的维度值、dtype 特化或 TilingKey 变化时，可能产生另一份编译实例。标为 <code>DYNAMIC</code> 的维度值在启动时传入。比如为支持尾块的 MatMul 把 N 声明为动态维度，N 从 256 改为 250 时，只要其他签名项相同，就可复用编译实例。调整 Stream 或 <code>block_dim</code> 只改变这次启动的参数。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/compilation_and_execution/JIT_compilation.html">PyPTO-Pro JIT 编译</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/shape_policy.py">shape 策略</a></li>
+<li><strong>离线编译</strong> 适合随算子工程交付设备二进制。Host 侧通过算子定义、InferShape 和 Tiling 准备参数，构建阶段生成 Kernel 二进制及相关元数据。<code>TilingData</code> 是下发的切分参数，<code>TilingKey</code> 用来选择预先编译的实现分支。对 aclnn 路径，要确认 Host 选择的 Key、参数顺序、Workspace 和 Kernel 的约定一致。<a href="https://pypto.gitcode.com/pypto_pro/tutorials/operator_development/compilation_and_execution/offline_binary_compilation.html">PyPTO-Pro 离线二进制编译</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/opc/aclnn_compile.py">离线编译入口</a></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>产物</th>
+<th>用它查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pipeline_generated.py</code></td>
+<td>启用自动 CV 流水后，检查 Stage 变换、预取和核间同步。</td>
+</tr>
+<tr>
+<td><code>kernel.cpp</code></td>
+<td>检查设备侧循环、分支、地址计算、搬运、同步和实际发出的操作。</td>
+</tr>
+<tr>
+<td><code>call_kernel.cpp</code> 与 JIT <code>.so</code></td>
+<td>核对启动包装的参数和执行入口，确认调试与执行使用的是同一个编译实例。</td>
+</tr>
+<tr>
+<td>离线 Kernel 二进制与 Tiling 头文件</td>
+<td>核对目标架构、编译分支和 Host 下发参数。文件名与目录以算子工程和编译版本为准。</td>
+</tr>
+</tbody>
+</table>
+<p>JIT 产物目录和诊断方法可按官方功能调试文档查阅。框架 UT 中的 <code>.pypto</code> 参考文件可用于比对 IR 或生成代码，查看时先确认该文件对应的是哪个阶段。<a href="https://pypto.gitcode.com/guide/programming_guide/pro/debug/ai_core/functional_debugging.html">PyPTO-Pro 功能调试</a> · <a href="https://github.com/hicann/pypto/tree/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/ut/pypto_pro/codegen">Pro CodeGen UT</a></p>
+<h2 id="ch03-4-ascend-950-的通信能力怎样接入-pypto-pro">4. Ascend 950 的通信能力怎样接入 PyPTO-Pro</h2>
+<h3 id="ch03-41-先确认互联传输方式和执行者">4.1 先确认互联、传输方式和执行者</h3>
+<p>Ascend 950 的通信路径要同时看三件事。<strong>互联</strong>决定两张卡经哪条路径连接，<strong>传输方式</strong>决定怎么访问对端数据，<strong>发起或执行单元</strong>决定谁提交、推进或处理通信。Atlas 950 SuperPoD 的公开资料说明，Unified Bus 支持 URMA 异步拷贝和 UB Memory 访存语义，并介绍了加速集合通信的 CCU。<a href="https://support.huaweicloud.com/resmgmt-modelarts/resmgmt-a5_0002.html">华为云 Atlas 950 SuperPoD 介绍</a></p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>在本章指什么</th>
+<th>开发时要确认什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unified Bus（UB）</td>
+<td>设备间的互联。</td>
+<td>目标 rank 是否经过适用的链路，部署拓扑与软件路径是否匹配。</td>
+</tr>
+<tr>
+<td>UB Memory</td>
+<td>通过已建立映射的对端地址访问远端内存。</td>
+<td>内存怎么注册，地址可由哪些操作使用，写入后的可见性如何保证。</td>
+</tr>
+<tr>
+<td>URMA</td>
+<td>通过通信端点提交异步远端内存访问请求。</td>
+<td>当前接口提供读、写或哪些组合操作，完成和通知分别覆盖什么。</td>
+</tr>
+<tr>
+<td>Unified Buffer（也缩写为 UB）</td>
+<td>AIV 等设备侧路径使用的片上 Buffer。</td>
+<td>本地 Tile 和通信临时状态用了多少片上空间，复用条件是什么。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>谁来推进通信。</strong> Ascend C 的示例中，AIV 可以发起 AIN 单边传输，CCU 可以承担通信和集合算法中的数据面操作，AI CPU 路径也有独立的通信编程入口。Host 负责创建通信组、申请资源、构造任务和启动。普通 HCCL 集合调用由所选后端路径执行，Host 发起调用和载荷在哪个单元或链路传输是两件事。<a href="https://www.hiascend.com/productbulletins/detail/830">CANN 9.2.0 通信能力</a> · <a href="https://github.com/hicann/asc-comm">Ascend C 通信官方仓库</a> · <a href="https://github.com/hicann/asc-comm/blob/master/examples/ccu/README.md">Ascend C CCU 样例</a> · <a href="https://github.com/hicann/asc-comm/blob/master/docs/zh/guide/programming_model/abstract_hardware_architecture.md">Ascend C 通信引擎与 AI CPU 路径</a></p>
+<h3 id="ch03-42-一个传输块怎样进入本卡计算">4.2 一个传输块怎样进入本卡计算</h3>
+<p>沿用上面的 MatMul 尺寸。现在把 A 按行分给两个 rank，把 B 和 C 按列分给两个 rank。rank 0 持有 <code>A0 = A[0:128, :]</code> 和 <code>B0 = B[:, 0:128]</code>，rank 1 持有 <code>A1 = A[128:256, :]</code> 和 <code>B1 = B[:, 128:256]</code>。rank 1 要产出 C 的右半列。它可以立刻用 <code>A1 × B1</code> 算右下块，右上块则需要 rank 0 提供 <code>A0</code>。rank 0 同样需要对端的 <code>A1</code> 来算左下块。图中只画 rank 0 向 rank 1 的传输。</p>
+<p><img src="assets/pypto-pro-ascend950-urma-matmul.svg" alt="Ascend 950 上的设备侧跨卡写和本卡消费。rank 0 AIV 将本地 GM 的 A0 写到 rank 1 GM 的已注册接收区，载荷落地后硬件写信号。rank 1 AIV 确认信号，再经本卡核间交接让 AIC 使用 A0 和本地 B1 计算。" decoding="async" /></p>
+<ol>
+<li><strong>Host 先准备通信资源。</strong> 两个 rank 使用同一个 HCCL 通信域，在各自 Device 上准备接收区和信号区，按相同登记顺序创建窗口，并把窗口和张量传给 Kernel。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/language/distribute.py">PyPTO-Pro 分布式接口源码</a></li>
+<li><strong>rank 0 AIV 写对端 GM。</strong> AIV 打开通往 rank 1 的 URMA Channel，将本端 GM 中连续的 <code>A0[128, 384]</code> 写到对端接收区。对齐和指针等参数满足接口约束时，<code>Channel.write_notify</code> 会在载荷到达之后写入对端的 64 位信号字。发送方还要按完成约定管理源缓冲区的生命周期。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/language/distribute.py">Channel 接口定义</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/st/operator/distributed/test_window.py#L803">PyPTO-Pro 窗口测试中的写入与通知示例</a></li>
+<li><strong>rank 1 AIV 把就绪交给本卡 AIC。</strong> 接收侧等到本地信号达到本轮约定值，把该块的可读状态通过本卡核间依赖交给 Cube 侧。AIC 从本地 GM 分三次搬入 <code>A0</code> 的 K 切片，与同一 K 范围的 <code>B1</code> 做累加，写入 <code>C[0:128, 128:256]</code>。跨卡信号负责数据到达，本卡核间同步负责消费时机。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/st/operator/distributed/test_window.py#L803">PyPTO-Pro 窗口测试</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md">PyPTO-Pro CV 核间同步</a></li>
+</ol>
+<p>这个例子一次通信搬 96 KiB 的连续行分片，Cube 仍按每个 32 KiB 的 FP16 输入 Tile 搬入。只要两块输出的任务编排允许，右下块的本地计算可与右上块所需的传输重叠。接收槽被下一次写入覆盖前，还要等本轮消费完成。是否提速取决于可重叠的时间，以及两条流水是否争用 GM 带宽、AIV 或片上缓冲。</p>
+<h3 id="ch03-43-软件接口与版本边界">4.3 软件接口与版本边界</h3>
+<p>公开资料说明硬件和 CANN 各自支持什么。下表按 PyPTO 官方参考提交中的分布式模块举例，接入时用与目标安装包配套的源码核对接口、参数和完成约定。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/language/distribute.py">PyPTO-Pro 分布式接口源码</a></p>
+<table>
+<thead>
+<tr>
+<th>要确认的能力</th>
+<th>Pro 接口示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>通信资源</td>
+<td><code>pypto_pro.language.distribute</code> 通常导入为 <code>pld</code>。先用 <code>pld.dump_topology(group)</code> 核对实际通信域的层级和对端。在参考提交中，<code>pld.create_window(group, memories=..., layer=...)</code> 按注册列表建窗并连通，组内 rank 需要共同参与。</td>
+</tr>
+<tr>
+<td>UB Memory 路径</td>
+<td>对 <code>UB_MEM</code> 注册的内存，可用 <code>pld.remote_ptr</code> 获取对端地址，在满足 dtype、布局和地址约束时构造 Tensor 视图，让 Device 侧 load/store 访问。</td>
+</tr>
+<tr>
+<td>URMA 路径</td>
+<td><code>pld.channel</code> 建立 Device 侧 Channel，<code>Channel.remote_ptr</code> 为该传输引擎解析对端地址。设备侧可按接口使用 <code>write</code>、<code>write_notify</code> 等操作，通过 <code>submit</code> 发布暂存请求，按需用 <code>drain</code> 等待已提交请求。</td>
+</tr>
+<tr>
+<td>融合与集合语义</td>
+<td>对称窗口、设备侧搬运和信号可用来组织分块交接。需要 AllGather 或 ReduceScatter 等结果语义时，要确认实现如何保持组内参与、归约与输出分布，或使用已有的融合算子。</td>
+</tr>
+</tbody>
+</table>
+<p>Ascend 950 在 PyPTO 的编译平台映射中对应 <code>3510</code>。该参考提交的设备头文件在 <code>3510</code> 的 Vector 执行域编译分布式 helper。CANN 对 AIV、CCU 和 AI CPU 通信引擎分别有公开能力说明。使用这些能力前，先核对所用软件版本的编程入口，再确认通信域为目标 rank 和链路建立了相应资源。设备和拓扑的查询方法见 <a href="02-Ascend950硬件与通算能力.html#ch02-35-通信库里的-netlayer">第 02 章 §3.5</a>。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/runtime/platform.py">PyPTO 平台架构映射</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/include/pypto_distribute.h">PyPTO-Pro 设备侧通信实现</a> · <a href="https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/commlib/commopdev/docs/en/api_ref/comm_opdev/datatype_definition/CommEngine.md">HCCL 通信引擎类型</a></p>
+<h3 id="ch03-44-从一次写入追到设备代码">4.4 从一次写入追到设备代码</h3>
+<p>以 <code>Channel.write_notify</code> 为例。前端把调用转成 Pro IR 的 <code>channel.write_notify</code> 操作，并检查源参数是否为 GM Tensor、通知目标的指针类型及提交参数。CCE CodeGen 为带窗口参数的设备代码引入 <code>pypto_distribute.h</code>，由这里的 Channel 实现组织发送请求。排查时，先确认 IR 中载荷、对端地址和信号偏移的来源，再查看生成代码的调用和先后顺序。生成代码的测试可以确认下发了预期操作，数据可见性和多 rank 执行顺序通过设备测试确认。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/ir/op/dist_ops.py">分布式 IR 构建</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/include/pypto_distribute.h">PyPTO-Pro 设备侧通信实现</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/st/operator/distributed/test_window.py#L803">窗口测试中的信号与载荷断言</a></p>
+<h2 id="ch03-5-从哪里查源码和验证证据">5. 从哪里查源码和验证证据</h2>
+<table>
+<thead>
+<tr>
+<th>要查的问题</th>
+<th>先看哪里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MatMul 算出来为什么不对</td>
+<td>先核对 <code>M/N/K</code> 切分、尾块、布局及累加类型，再读 Cube 示例和 Pro MatMul 的设备测试规格。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/st/pypto_pro/frontend/matmul/test_matmul_api_basic.py">Pro MatMul ST</a></td>
+</tr>
+<tr>
+<td>前端或编译行为能否覆盖</td>
+<td>前端 UT 看参数与类型诊断、合法/非法输入。CodeGen UT 看目标操作和输出。对同步选项单独检查它在哪种配置下生效。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/ut/pypto_pro/language/parser/test_gemm.py">前端 GEMM UT</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/ut/pypto_pro/runtime/jit/test_auto_mutex_validation.py">自动同步配置 UT</a></td>
+</tr>
+<tr>
+<td>通信操作有没有降到目标代码</td>
+<td>从 DSL 入口查到分布式 IR，再查看 CCE CodeGen 和生成代码的测试。<a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/pypto_pro/ir/op/dist_ops.py">分布式 IR</a> · <a href="https://github.com/hicann/pypto/blob/2fe03ede9c909b0c7304407538e71c716e093880/python/tests/ut/pypto_pro/codegen/test_cce_dist_ops.py">分布式 CodeGen UT</a></td>
+</tr>
+<tr>
+<td>编译通过后如何确认可运行</td>
+<td>设备 ST 验证执行与精度。涉及跨卡时还要用指定拓扑验证可见性、重复调用和缓冲复用，记录所用版本与卡组。具体步骤见第 05 章，验收口径见第 06 章。</td>
+</tr>
+</tbody>
+</table>
+<p><a href="04-PyPTO-Pro通算融合与通信编程.html">第 04 章《PyPTO-Pro 通算融合与通信编程》</a>沿着通信窗口、设备侧操作与多 rank 同步，解释如何从能力确认走到算子实现。</p>
+</div>
+  <nav class="chapter-paging" aria-label="相邻章节"><div><span>上一章</span><a href="02-Ascend950硬件与通算能力.html"><span>Ascend 950 硬件与通算能力</span></a></div><div><span>下一章</span><a href="04-PyPTO-Pro通算融合与通信编程.html"><span>PyPTO-Pro 通算融合与通信编程</span></a></div></nav>
+</article>
+    <footer><a href="#top">返回顶部</a> · <a href="index.html#contents">回到目录</a></footer>
+  </main>
+</div>
+
+<dialog id="diagram" aria-label="图示">
+  <form method="dialog"><button autofocus>关闭</button></form>
+  <div class="diagram-viewport" tabindex="0"><img alt=""></div>
+</dialog>
+</body>
+</html>
