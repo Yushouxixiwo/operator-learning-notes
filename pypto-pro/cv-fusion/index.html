@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PyPTO-Pro 的 Cube–Vector 融合</title>
+  <style>
+    :root {
+      --ink: #182c2d;
+      --muted: #496163;
+      --line: #cbdad5;
+      --paper: #f5f8f5;
+      --white: #fff;
+      --teal: #076653;
+      --teal-wash: #e1f2e9;
+      --cube: #285795;
+      --cube-wash: #eaf1ff;
+      --vec: #643678;
+      --vec-wash: #f3eaf9;
+      --data: #794a1c;
+      --data-wash: #fff1da;
+      --code: #172d2c;
+      font-family: system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-size: 16px; line-height: 1.72; }
+    a { color: var(--teal); text-underline-offset: .21em; }
+    a:hover { text-decoration-thickness: 2px; }
+    :focus-visible { outline: 3px solid #087c68; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    .skip { position: absolute; left: .75rem; top: -10rem; z-index: 5; background: var(--white); padding: .4rem .7rem; }
+    .skip:focus { top: .75rem; }
+    .shell { width: min(100% - 3rem, 1330px); margin: 0 auto; }
+    .hero {
+      background: radial-gradient(ellipse at 92% 15%, #1a4f50, transparent 54%), #112f30;
+      color: #f4fbf8;
+      border-bottom: 5px solid #77cca8;
+    }
+    .hero-inner { padding: clamp(2rem, 4vw, 3.9rem) 0 clamp(2.1rem, 4vw, 3.6rem); }
+    .hero-kicker { margin: 0 0 .5rem; color: #a7ead1; font-size: .88rem; font-weight: 700; letter-spacing: .07em; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: .6rem; font-size: clamp(2rem, 4.65vw, 4.05rem); line-height: 1.13; letter-spacing: -.035em; }
+    .title-phrase { display: inline-block; }
+    h2 { margin-bottom: .8rem; font-size: clamp(1.46rem, 2.7vw, 2.1rem); line-height: 1.28; letter-spacing: -.022em; }
+    h3 { margin-bottom: .4rem; font-size: 1.17rem; line-height: 1.45; }
+    h4 { margin: .75rem 0 .35rem; font-size: 1rem; }
+    p { margin-bottom: 1rem; }
+    .lede { max-width: 53rem; color: #d8eae4; margin-bottom: .9rem; font-size: clamp(.98rem, 1.5vw, 1.12rem); }
+    .hero-links { display: flex; gap: .65rem 1.2rem; flex-wrap: wrap; font-size: .91rem; }
+    .hero-links a { color: #baf4db; }
+    .layout { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; padding: 2.35rem 0 4rem; }
+    .toc { position: sticky; top: 1.35rem; border-left: 2px solid var(--line); padding-left: .8rem; }
+    .toc a { display: block; color: var(--muted); padding: .36rem .15rem; text-decoration: none; font-size: .9rem; }
+    .toc a:hover, .toc a:focus-visible { color: var(--teal); text-decoration: underline; }
+    section { scroll-margin-top: 1.25rem; padding: 2.25rem 0; border-bottom: 1px solid var(--line); }
+    section:first-child { padding-top: 0; }
+    section:last-child { border-bottom: 0; padding-bottom: 0; }
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: .8rem; align-items: stretch; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card, .panel { padding: .95rem 1.07rem; border-radius: .7rem; border: 1px solid var(--line); background: var(--white); }
+    .card p:last-child, .panel p:last-child { margin-bottom: 0; }
+    .card.cube { border-top: 4px solid var(--cube); }
+    .card.vector { border-top: 4px solid var(--vec); }
+    .card.data { border-top: 4px solid #a86931; }
+    .card.cube h3 { color: var(--cube); }
+    .card.vector h3 { color: var(--vec); }
+    .card.data h3 { color: var(--data); }
+    .callout { border-left: 4px solid #2d947a; background: var(--teal-wash); padding: .8rem 1rem; margin: 1rem 0; border-radius: 0 .55rem .55rem 0; }
+    .callout p:last-child { margin-bottom: 0; }
+    .sources { margin: .8rem 0 0; color: var(--muted); font-size: .87rem; }
+    .sources a { display: inline-block; margin-right: .75rem; }
+    .minor { color: var(--muted); font-size: .88rem; }
+    .math { letter-spacing: .015em; }
+    .spaced { margin-top: 1.1rem; }
+    code { font: .92em/1.45 "Cascadia Code", Consolas, monospace; overflow-wrap: anywhere; }
+    :not(pre) > code { padding: .11em .29em; border-radius: .22rem; background: #e5efea; }
+    .hero code { background: #224847; }
+    pre {
+      margin: .7rem 0 0; padding: .85rem 1rem; background: var(--code); color: #edf9f3;
+      border-radius: .55rem; overflow: auto; line-height: 1.42; tab-size: 4;
+    }
+    pre code { line-height: inherit; overflow-wrap: normal; }
+    .table-scroll { overflow-x: auto; margin: .7rem 0; border: 1px solid var(--line); border-radius: .62rem; background: var(--white); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .94rem; }
+    th, td { padding: .62rem .77rem; vertical-align: top; }
+    th { background: #e8efeb; font-weight: 700; white-space: nowrap; }
+    tbody tr + tr td, tbody tr + tr th { border-top: 1px solid #e0e8e3; }
+    tbody th { background: var(--white); }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .stack { display: grid; gap: .65rem; }
+    .route { list-style: none; margin: .65rem 0 .35rem; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+    .route li { display: flex; align-items: center; gap: .35rem; }
+    .route li + li::before { content: "→"; color: var(--muted); font-weight: 800; }
+    .node { display: inline-block; padding: .28rem .56rem; background: var(--teal-wash); color: var(--teal); border-radius: .35rem; font-weight: 650; font-size: .87rem; }
+    .node.cube { background: var(--cube-wash); color: var(--cube); }
+    .node.vector { background: var(--vec-wash); color: var(--vec); }
+    .node.data { background: var(--data-wash); color: var(--data); }
+    .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: .44rem; }
+    button, input { font: inherit; }
+    button {
+      border: 1px solid #aec8bf; background: var(--white); color: var(--ink);
+      border-radius: .45rem; padding: .4rem .7rem; cursor: pointer; line-height: 1.45;
+    }
+    button:hover:not(:disabled) { background: var(--teal-wash); }
+    button[aria-pressed="true"], button[aria-pressed="true"]:hover { background: var(--teal); color: white; border-color: var(--teal); }
+    button:disabled { opacity: .48; cursor: default; }
+    .step-nav { margin: .72rem 0; }
+    .step-nav button { font-size: .87rem; }
+    .step-panel { min-height: 13.6rem; background: #f2f7f3; }
+    .step-panel h3 { margin: .16rem 0 .45rem; }
+    .step-panel p { margin: .55rem 0; }
+    .step-count { color: var(--muted); font-size: .82rem; }
+    .trace-actions { margin-top: .8rem; }
+    .settings { display: flex; align-items: end; gap: .65rem 1.02rem; flex-wrap: wrap; margin: .65rem 0 .85rem; }
+    .settings label { display: grid; gap: .17rem; font-size: .9rem; font-weight: 650; }
+    .settings input { width: 8.1rem; padding: .34rem .48rem; border: 1px solid #a6bbb3; border-radius: .38rem; color: var(--ink); background: var(--white); }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .63rem; margin: .7rem 0; }
+    .metrics div { background: var(--teal-wash); padding: .6rem .7rem; border-radius: .5rem; }
+    .metrics strong { display: block; font-size: 1.1rem; color: #174b3d; }
+    .metrics span { display: block; font-size: .84rem; color: var(--muted); }
+    details { border: 1px solid var(--line); background: var(--white); border-radius: .55rem; padding: .59rem .78rem; margin-top: .7rem; }
+    summary { cursor: pointer; color: var(--teal); font-weight: 650; }
+    details p:last-child { margin-bottom: .2rem; }
+    details ul { margin: .55rem 0 .3rem; }
+    ul, ol { padding-left: 1.4rem; }
+    li + li { margin-top: .24rem; }
+    .route li + li { margin-top: 0; }
+    .formula { padding: .65rem .82rem; background: #eaf1ed; border-radius: .5rem; font-family: "Cascadia Code", Consolas, monospace; overflow-wrap: anywhere; }
+    .formula + .formula { margin-top: .34rem; }
+    .matrix { max-width: 32rem; }
+    .matrix th, .matrix td { text-align: center; }
+    .matrix .vector-cell { color: var(--vec); background: var(--vec-wash); font-weight: 700; }
+    .stage { min-width: 0; }
+    .stage .node { margin-bottom: .38rem; }
+    .stage p { font-size: .93rem; }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 130px minmax(0, 1fr); gap: 1.25rem; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .shell { width: calc(100% - 1.65rem); }
+      .layout { display: block; padding-top: 1.1rem; }
+      .toc { position: static; display: flex; flex-wrap: wrap; gap: .18rem .72rem; padding: 0 0 .7rem; margin-bottom: 1.22rem; border-left: 0; border-bottom: 1px solid var(--line); }
+      .toc a { padding: .2rem 0; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .step-panel { min-height: 0; }
+    }
+    @media (max-width: 470px) {
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr; }
+      .settings input { width: 6.8rem; }
+    }
+    @media print {
+      body, .hero { color: #000; background: #fff; }
+      .hero { border-color: #bbb; }
+      .hero-inner, .layout { padding: .5rem 0; }
+      .hero-kicker, .lede, .hero-links a { color: #222; }
+      .layout { display: block; }
+      .toc, .control-row, .settings { display: none; }
+      pre { background: #f1f1f1; color: #111; white-space: pre-wrap; }
+      h2, h3 { break-after: avoid; }
+      .card, .callout { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="hero">
+    <div class="shell hero-inner">
+      <p class="hero-kicker">Ascend 950PR / 950DT · PyPTO-Pro</p>
+      <h1>Cube–Vector <span class="title-phrase">融合怎么跑</span></h1>
+      <p class="lede">从 <code>Matmul + Softmax</code> 到 FlashAttention，逐步看清一个 AIC 和两个 AIV 如何分工，数据何时走 DMA，什么时候靠跨核事件交接。</p>
+      <div class="hero-links">
+        <a href="../../index.html">算子学习笔记目录</a>
+        <a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_vector_fusion.html">官方 CV 融合计算原文</a>
+        <a href="#trace">逐步看数据流</a>
+        <a href="#source">源码定位</a>
+      </div>
+    </div>
+  </header>
+  <div class="shell layout">
+    <nav class="toc" aria-label="目录">
+      <a href="#group">执行组与分核</a>
+      <a href="#trace">两种交接路径</a>
+      <a href="#softmax">Matmul + Softmax</a>
+      <a href="#reg">Tile 与 Reg VF</a>
+      <a href="#flash">FlashAttention</a>
+      <a href="#sync">同步如何落地</a>
+      <a href="#source">源码定位</a>
+    </nav>
+    <main id="main">
+      <section id="group" aria-labelledby="group-title">
+        <h2 id="group-title">一个 Block，三颗计算核</h2>
+        <p>在本文的 950 混合 Kernel 里，一个逻辑 Block 是一组 <strong>1 个 AIC + 2 个 AIV</strong>。<code>section_cube()</code> 的代码由 AIC 跑，<code>section_vector()</code> 的同一份代码由两个 AIV 各跑一次。AIV 内还可以做 Reg SIMD 或 SIMT。本文两个 Softmax 例子的 Vector 路径使用 Tile 或 Reg SIMD。</p>
+        <div class="grid-3">
+          <div class="card cube">
+            <h3>AIC · Cube</h3>
+            <p>从 GM 搬输入到 L1，再送到 L0A/L0B。<code>pl.matmul</code> 把乘加结果写进 L0C。</p>
+          </div>
+          <div class="card vector">
+            <h3>AIV0 · Vector</h3>
+            <p>基础例子每个 M 块 64 行，<code>sub_id=0</code> 处理前 32 行。归约只沿自己的行做。</p>
+          </div>
+          <div class="card vector">
+            <h3>AIV1 · Vector</h3>
+            <p><code>sub_id=1</code> 处理后 32 行。尾块按真实行数裁剪，超过 M 的半块跳过计算。</p>
+          </div>
+        </div>
+        <div class="callout">
+          <p><strong>Cube 与 Vector 怎样找到同一组数据？</strong> 用 <code>get_block_idx() // get_subblock_num()</code> 得到共同的组号。以组 1 为例，AIC 是 <code>1 // 1</code>，两个 AIV 是 <code>2 // 2</code> 和 <code>3 // 2</code>。组内再用 <code>get_subblock_idx()</code> 区分上半块和下半块。</p>
+        </div>
+        <p class="sources"><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md#L5">执行模型（第 5 行）</a><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/api/pro_api/SIMD-API/system_variables/get_subblock_num.md#L44">混合核编号（第 44 行）</a></p>
+      </section>
+
+      <section id="trace" aria-labelledby="trace-title">
+        <h2 id="trace-title">中间数据从哪里交接</h2>
+        <div class="grid-2">
+          <div class="card data">
+            <h3>经 GM workspace</h3>
+            <ul class="route" aria-label="GM 交接数据路径">
+              <li><span class="node cube">AIC L0C</span></li>
+              <li><span class="node data">GM workspace</span></li>
+              <li><span class="node vector">AIV UB</span></li>
+            </ul>
+            <p>Cube 的 <code>pl.store</code> 走 FIX，Vector 的 <code>pl.load</code> 走 MTE2。完整中间矩阵在 GM，可供 Vector 多遍读取。基础示例用这条路线。</p>
+          </div>
+          <div class="card vector">
+            <h3>经片上 Buffer</h3>
+            <ul class="route" aria-label="片上交接数据路径">
+              <li><span class="node cube">AIC L0C</span></li>
+              <li><span class="node vector">AIV UB</span></li>
+              <li><span class="node cube">AIC L1</span></li>
+            </ul>
+            <p>Cube 用 <code>pl.move</code> 从 L0C 经 FIX 推到 UB。Vector 可用 <code>pl.insert</code> 从 UB 经 MTE3 写入 Cube L1。FlashAttention 用这条路线往返，成对管理数据就绪和槽位复用。</p>
+          </div>
+        </div>
+
+        <p class="spaced">走 GM 时，反向交接也可以从 AIV UB 写 workspace，再由 AIC 搬入 L1。workspace 适合保留完整中间矩阵或让两边按不同顺序取块。片上交接少一次中间结果的 GM 写回和读入，生产端、消费端要约定 Tile 的布局、有效形状和槽位。</p>
+
+        <div class="panel spaced">
+          <h3>逐步看每次交接</h3>
+          <div class="control-row" id="trace-mode" role="group" aria-label="选择数据流" hidden>
+            <button type="button" data-mode="basic" aria-pressed="true">GM · Matmul + Softmax</button>
+            <button type="button" data-mode="flash" aria-pressed="false">片上 · FlashAttention</button>
+          </div>
+          <div class="control-row step-nav" id="step-nav" role="group" aria-label="选择执行步骤" hidden></div>
+          <div class="panel step-panel" id="trace-detail" role="region" aria-label="当前步骤说明" aria-live="polite">
+            <span class="step-count" id="step-count">GM · Matmul + Softmax</span>
+            <h3 id="step-title">AIC 先产出一块矩阵乘结果</h3>
+            <ol class="route" id="step-route">
+              <li><span class="node data">GM 中的 A / B</span></li>
+              <li><span class="node cube">L1 → L0A / L0B</span></li>
+              <li><span class="node cube">L0C</span></li>
+            </ol>
+            <p id="step-text">AIC 取一个 M 块和一个 N 块，把完整的 K=128 做完，得到最大 64×64 的 FP32 输出块。</p>
+            <p class="minor" id="step-order">MTE2 搬入 → MTE1 搬入 L0 → M 流水做乘加。</p>
+          </div>
+          <div class="control-row trace-actions" id="trace-actions" hidden>
+            <button type="button" id="step-prev">上一步</button>
+            <button type="button" id="step-next">下一步</button>
+          </div>
+          <noscript><p class="minor">下面的 Matmul + Softmax 和 FlashAttention 小节包含完整的静态流程。</p></noscript>
+        </div>
+        <p class="sources"><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md#L16">数据交接说明（第 16 行）</a><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/api/pro_api/SIMD-API/memory_data_movement/move.md">move</a><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/api/pro_api/SIMD-API/memory_data_movement/insert.md">insert</a></p>
+      </section>
+
+      <section id="softmax" aria-labelledby="softmax-title">
+        <h2 id="softmax-title">基础实现 · Matmul + Softmax</h2>
+        <p>算子先做 <strong>S = A × B</strong>，再对 S 的每一行做 Softmax。示例里 <code>A[M,128]</code> 和 <code>B[128,N]</code> 是 FP16，S 和输出都是 FP32。M、N 在运行时决定，K=128 固定。每个 Cube 输出块最大为 <strong>64 行 × 64 列</strong>。</p>
+        <div class="grid-2">
+          <div class="card cube">
+            <h3>Cube 如何写 S</h3>
+            <p>外层 M 循环从组号开始，步长为执行组数。内层 N 循环每次前进 64 列。一个输出块已经覆盖完整 K，写到 GM 的 <code>workspace[m_base, n_off]</code> 对应区域。</p>
+          </div>
+          <div class="card vector">
+            <h3>Vector 什么时候起读</h3>
+            <p>每组 Cube 把自己负责的 <strong>全部 M 块和 N 块</strong>写完后才发 <code>event_id=0</code>。两颗 AIV 各自等待，然后读取本组行块。两者在同一组内按阶段交接，Cube 和 Vector 的工作可在不同组上独立推进。</p>
+          </div>
+        </div>
+        <pre aria-label="基础实现的控制流简图"><code>Cube
+  for mi in 本组的 M 块
+    for nj in 全部 N 块
+      load A / B → move 到 L0A / L0B → matmul → store(workspace)
+  set_cross_core(FIX, event_id=0)
+
+Vector
+  wait_cross_core(MTE2, event_id=0)
+  for mi in 同一组的 M 块
+    m_off = mi * 64 + sub_id * 32
+    if m_off &lt; M
+      扫描全部列块求 max → 再扫求 exp 的和 → 再扫写归一化结果</code></pre>
+        <p class="minor spaced">M/N 尾块用 <code>valid_shape</code> 约束实际读写范围。示例在 L0A/L0B/L0C Tile 上用 <code>compact=1</code>，让相关尾块搬运按有效尺寸使用紧凑步长。上面的控制流省略了这些设置。</p>
+
+        <h3 class="spaced">试一下 M 块怎么分</h3>
+        <p>原文用 M=144、N=1024。下方用 2 个执行组演示跨步分配，实际组数由 Kernel 启动后的 <code>get_block_num()</code> 返回。</p>
+        <div class="panel">
+          <form class="settings" id="shape-form" hidden>
+            <label for="shape-m">M（行）<input id="shape-m" type="number" min="1" max="1024" step="1" value="144" required></label>
+            <label for="shape-n">N（列）<input id="shape-n" type="number" min="1" max="8192" step="1" value="1024" required></label>
+            <label for="shape-groups">逻辑执行组数<input id="shape-groups" type="number" min="1" max="32" step="1" value="2" required></label>
+            <button type="submit">更新分块</button>
+          </form>
+          <p id="shape-summary" aria-live="polite">3 个 M 块、16 个 N 块。组 0 负责 M 块 0 和 2，组 1 负责 M 块 1。行号从 0 开始。</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="行块分配表">
+            <table>
+              <thead><tr><th scope="col">M 块</th><th scope="col">执行组</th><th scope="col">AIC 产出行</th><th scope="col">AIV0 处理行</th><th scope="col">AIV1 处理行</th></tr></thead>
+              <tbody id="shape-rows">
+                <tr><th scope="row">0</th><td>0</td><td>0–63</td><td>0–31</td><td>32–63</td></tr>
+                <tr><th scope="row">1</th><td>1</td><td>64–127</td><td>64–95</td><td>96–127</td></tr>
+                <tr><th scope="row">2</th><td>0</td><td>128–143</td><td>128–143</td><td>跳过</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="metrics" aria-label="Workspace 逻辑流量">
+            <div><strong id="gm-write">576 KiB</strong><span>Cube 写 workspace 一遍</span></div>
+            <div><strong id="gm-read">1,728 KiB</strong><span>Vector 读 workspace 三遍</span></div>
+            <div><strong id="gm-total">2.25 MiB</strong><span>workspace 读写合计</span></div>
+          </div>
+          <p class="minor">这里按 FP32 每元素 4 B 计算有效数据量。计数范围是 S 的 workspace，A/B、最终 out 和缓存命中情况另计。即使尾块的 AIV1 跳过 Softmax，示例中的跨核 wait 仍在分支外执行。</p>
+        </div>
+
+        <h3 class="spaced">为什么每一行要扫三遍 N</h3>
+        <div class="grid-3">
+          <div class="card"><h3>求整行最大值</h3><p>对每个 N 块求行最大值，再跨块取最大。每行得到一个 <code>m</code>。</p></div>
+          <div class="card"><h3>求整行分母</h3><p>用同一个 <code>m</code> 计算 <code>exp(S − m)</code>，跨块累加出每行的 <code>l</code>。</p></div>
+          <div class="card"><h3>归一化并写出</h3><p>再读 S，重算当前块的指数，除以整行的 <code>l</code>，用 MTE3 写回最终输出。</p></div>
+        </div>
+        <p class="spaced">例如一行被分成 <code>[1, 2]</code> 和 <code>[3, 4]</code> 两块。两块共用 <code>m = 4</code> 和 <code>l ≈ 1.553</code>，归一化后四个数的和为 1。如果每块各做一次独立 Softmax，每块的和都会是 1，整行的和就变成 2。</p>
+        <p class="sources"><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md#L91">Tile API 示例（第 91 行）</a><a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_vector_fusion.html">官方示例和 PyTorch 校验代码</a></p>
+      </section>
+
+      <section id="reg" aria-labelledby="reg-title">
+        <h2 id="reg-title">Vector 侧从 Tile 改写成 Reg VF</h2>
+        <p>原文的 Reg VF 版本沿用同一条 Cube 路径、GM workspace 和三遍扫描。改变的是 <strong>每次取一个 N 块之后，怎么计算这批行</strong>。</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Tile API 的处理方式</h3>
+            <p>直接在 UB 的 <code>[M 半块, N 块]</code> 上做行归约和广播。比如一组归约结果用 <code>[有效行数, 1]</code> 的 DN 视图给逐行广播用，同一 UB 地址还用 <code>[1, 有效行数]</code> 的行主序视图，便于跨 N 块逐元素合并。</p>
+          </div>
+          <div class="card vector">
+            <h3>Reg VF 的处理方式</h3>
+            <p>先用 <code>pl.transpose</code> 把一块数据摆成 <code>[N 块, 64]</code> 的物理步长。每个 N 位置读一个 64-lane FP32 向量，<strong>lane 对应 M 行</strong>，各 lane 随列循环维护自己的行状态。</p>
+          </div>
+        </div>
+        <div class="table-scroll matrix" tabindex="0" role="region" aria-label="转置后的寄存器映射例子">
+          <table>
+            <thead><tr><th scope="col">转置后的 UB 位置</th><th scope="col">lane 0 → M 行 0</th><th scope="col">lane 1 → M 行 1</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">N 列 0</th><td class="vector-cell">S[0, 0]</td><td class="vector-cell">S[1, 0]</td></tr>
+              <tr><th scope="row">N 列 1</th><td>S[0, 1]</td><td>S[1, 1]</td></tr>
+              <tr><th scope="row">N 列 2</th><td>S[0, 2]</td><td>S[1, 2]</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>以求最大值这一遍为例，<code>vf.load_align(src_dn, n * 64)</code> 读第 n 个列位置，<code>vf.max</code> 同时更新各行的最大值。AIV 最多负责 32 行，用 <code>vf.update_mask(valid_rows)</code> 限定有效 lane。N 尾块用 <code>valid_n</code> 控制循环次数。</p>
+        <p><strong>寄存器里放当前 VF 的运算和状态。</strong> <code>global_max</code>、<code>global_sum</code> 仍需要写入 UB，给下一个 N 块的 VF 调用用。第三遍的归一化结果先写到转置布局的 UB，再转回行主序后写 GM。因此这版保留了同样的 workspace 读写量，也引入了转置成本。</p>
+        <details>
+          <summary>展开 VF 局部内存顺序</summary>
+          <p>示例的 <code>vf.mem_bar(VST_VLD)</code> 处理 Vector/VF 对 UB 的写后读，比如读取上一块保存的行状态，或归一化写完后让转置读到结果。外层从 GM 搬入、把结果搬出时，仍用 TileGroup mutex 管 MTE 与 Vector 之间的依赖。</p>
+        </details>
+        <p class="sources"><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md#L277">Reg VF 版本（第 277 行）</a><a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/vector_computation/reg_computation.html">Reg 计算的硬件数据路径</a></p>
+      </section>
+
+      <section id="flash" aria-labelledby="flash-title">
+        <h2 id="flash-title">进阶实现 · FlashAttention 片上流水</h2>
+        <p>目标是 <span class="math"><strong>O = Softmax(QKᵀ / √D) · V</strong></span>。原文链接的 950 测试以 <strong>128 个 Query、128 个 KV、D=128</strong> 为分块配置。每组沿 KV 块推进，QK 分数、指数权重 P 和 PV 部分和在 L0C、UB、L1 间交接。Q/K/V 输入从 GM 读，最终 O 写回 GM。</p>
+        <div class="grid-4">
+          <div class="card stage"><span class="node cube">AIC · 计算分数</span><h3><code>compute_qk</code></h3><p>算当前 KV 块的分数，从 L0C 经 FIX 搬到两个 AIV 的 UB。</p></div>
+          <div class="card stage"><span class="node vector">AIV · 在线 Softmax</span><h3><code>compute_p</code></h3><p>做缩放、最大值修正和指数累加。用 <code>pl.insert</code> 把 FP16 指数权重写入 L1。</p></div>
+          <div class="card stage"><span class="node cube">AIC · 计算 PV</span><h3><code>compute_pv</code></h3><p>等待两颗 AIV 写好 P，从 L1 取 P 与 V 做乘加，再把部分和搬回两颗 AIV。</p></div>
+          <div class="card stage"><span class="node vector">AIV · 更新输出</span><h3><code>compute_gu</code></h3><p>按新最大值修正已累积的输出，再加本块 PV。最后一块处理完后除以累计分母并写回 GM。</p></div>
+        </div>
+        <details>
+          <summary>展开源码中的两个拆分方向</summary>
+          <p><code>compute_qk</code> 用 <code>K × Qᵀ</code> 存储分数，得到物理上按 <code>[KV, Query]</code> 组织的块。<code>DualModeSplitN</code> 切的是这个结果的列，所以仍把 Query 分给两颗 AIV。<code>compute_pv</code> 的结果按 <code>[Query, D]</code> 组织，改用 <code>DualModeSplitM</code> 切 Query 行。两个方向最终都让 AIV 负责各自的一半 Query。</p>
+          <p>尾块把 Query 块的行数补齐到 32 的倍数后再分半。向量掩码、KV 尾部填充和最终 <code>real_rows</code> 裁剪分别处理各自的有效范围。例如真实 Query 行数 34，补到 64 后分成两半，最终 AIV0 写 32 行，AIV1 写剩余 2 行。</p>
+        </details>
+
+        <h3 class="spaced">在线 Softmax 为什么能处理完一块就往前走</h3>
+        <p>对同一个 Query，持续保存三份状态。<code>m</code> 是目前见过的最大分数，<code>l</code> 是以 <code>m</code> 为基准的指数和，<code>u</code> 是以相同基准累计的加权 V。新块把最大值从 <code>m_old</code> 提高到 <code>m_new</code> 时，旧状态乘以修正系数再与新块合并。</p>
+        <div class="formula">m_new = max(m_old, max(当前块分数))</div>
+        <div class="formula">α = exp(m_old − m_new)，P_block = exp(当前块分数 − m_new)</div>
+        <div class="formula">l_new = α × l_old + sum(P_block)</div>
+        <div class="formula">u_new = α × u_old + P_block × V_block</div>
+        <div class="formula">最终 O = u / l</div>
+        <p class="minor spaced">公式描述数学上的递推。源码在将 P 交给 Cube 前转为 FP16，并保留 FP32 行统计和输出累加。源码中的 <code>exp_max_tile</code> 保存的就是 α，供 <code>flash_update_*_vf</code> 使用。</p>
+
+        <h3 class="spaced">预取、占槽和释放</h3>
+        <p>源码设 <code>QK_PRELOAD=2</code>。在流水的稳定阶段，按各自循环的任务号 <code>t</code> 阅读代码，Cube 发 <code>QK(t)</code> 后会处理 <code>PV(t−2)</code>，Vector 处理 <code>P(t−1)</code> 和输出更新 <code>GU(t−3)</code>。两边按事件推进，任务号偏移描述的是谁消费哪个块。最后几轮只排空已提交的任务。</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="FlashAttention 事件和缓冲槽位">
+          <table>
+            <thead><tr><th scope="col">中间结果</th><th scope="col">本例槽位</th><th scope="col">就绪信号</th><th scope="col">什么时候可以复用</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">QK 分数 · UB</th><td>2 槽，按 <code>task_id % 2</code> 配对事件</td><td>AIC FIX → AIV V，ID 0/1</td><td>AIV 用完 QK 后在 V 发释放，AIC 在 FIX 等 ID 2/3 后搬入下一份分数。</td></tr>
+              <tr><th scope="row">P 权重 · L1</th><td>3 槽，按 <code>task_id % 3</code> 配对事件</td><td>AIV MTE3 → AIC MTE1，ID 4/5/6</td><td>依照源码的任务顺序与 TileGroup 轮转使用同一组槽位。</td></tr>
+              <tr><th scope="row">PV 部分和 · UB</th><td>2 槽，按 <code>task_id % 2</code> 配对事件</td><td>AIC FIX → AIV V，ID 7/8</td><td>AIV 用完 PV 后在 V 发释放，AIC 在 FIX 等 ID 9/10 后搬入下一份结果。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <p>拿 QK 的槽 0 来想。<strong>写完发「可读」，读完发「可重写」</strong>。下一轮 Cube 即使已经在 L0C 算好，也要等两个 AIV 消费完旧的 UB 数据，才能把新结果搬进槽 0。首次使用时，Vector 先发释放事件，给空槽一个可用信号。</p>
+        </div>
+        <p class="sources">
+          <a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/python/tests/st/pypto_pro/frontend/fa/test_fa_perf_tkv_preload_dn_vf_tail_tilegroup.py#L355">FlashAttention ST 源码（第 355 行起）</a>
+          <a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md#L507">文档的进阶示例（第 507 行）</a>
+        </p>
+      </section>
+
+      <section id="sync" aria-labelledby="sync-title">
+        <h2 id="sync-title">同一段代码里的三类同步</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="同步机制对照">
+          <table>
+            <thead><tr><th scope="col">要等谁</th><th scope="col">本例用什么</th><th scope="col">实例</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">同一核的搬运流水与计算流水</th><td>带 mutex 的 TileGroup + <code>auto_mutex=True</code></td><td>AIV 的 MTE2 把 Tile 搬进 UB 后，V 再使用这个 Tile。</td></tr>
+              <tr><th scope="row">不同核之间的生产和消费</th><td><code>set_cross_core</code> / <code>wait_cross_core</code></td><td>基础例子的 AIC FIX 写完 GM，两个 AIV 的 MTE2 才可以读取。</td></tr>
+              <tr><th scope="row">Vector/VF 局部的写后读</th><td><code>vf.mem_bar(VST_VLD)</code></td><td>本次 VF 已写出的 UB 行统计量，下次 VF 再读取。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>事件管顺序，<code>load</code>、<code>store</code>、<code>move</code>、<code>insert</code> 管数据运输。</strong> 默认的 <code>INTRA_BLOCK</code> 把一组内的 AIC 和两颗 AIV 配对。950 的 CCE 生成会把 AIC 发出的事件展开为两路 <code>set_intra_block</code>，反向由 AIC 用两路 <code>wait_intra_block</code> 等两颗 AIV。发送侧和等待侧的 <code>pipe</code> 各自对应本地流水。</p>
+        <details>
+          <summary>自动 CV 流水与本例的手写流水</summary>
+          <p>框架还提供 <code>@pl.jit(pipeline=pl.pipeline.PipelineConfig(...))</code>，用于支持的阶段化代码。它在编译期重排阶段并插入核间事件。本文跟踪的 FlashAttention ST 自己写了预取和跨核事件，<code>auto_mutex</code> 负责核内 Tile 依赖。</p>
+          <p class="sources"><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/advanced_programming/auto_parallel_pipeline.md">自动 CV 流水约束与示例</a><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/python/pypto_pro/runtime/pipeline/_sync_graph.py">自动流水同步构造</a></p>
+        </details>
+        <p class="sources">
+          <a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/framework/src/interface/pypto_pro/backend/backend_cce_ops.cpp#L1172">跨核事件 CCE 生成（第 1172、1236 行）</a>
+          <a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/framework/src/interface/ir/transforms/insert_sync.cpp#L438">核内 mutex 插入（第 438 行）</a>
+        </p>
+      </section>
+
+      <section id="source" aria-labelledby="source-title">
+        <h2 id="source-title">打开源码，对照函数</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="源码定位表">
+          <table>
+            <thead><tr><th scope="col">要看什么</th><th scope="col">文件与位置</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">完整基础示例和 PyTorch 校验</th><td><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/docs/zh/guide/programming_guide/pro/development/cube_vector_fusion.md">cube_vector_fusion.md</a> · Tile 版第 91 行，VF 版第 277 行</td></tr>
+              <tr><th scope="row">进阶实现的分块、搬运与同步</th><td><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/python/tests/st/pypto_pro/frontend/fa/test_fa_perf_tkv_preload_dn_vf_tail_tilegroup.py">FlashAttention ST</a> · 事件常量 110，QK 355，PV 398，P 442，输出更新 489，外层 Kernel 538，测试 867</td></tr>
+              <tr><th scope="row">同一组如何把消息给两颗 AIV</th><td><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/framework/src/interface/pypto_pro/backend/backend_cce_ops.cpp">backend_cce_ops.cpp</a> · <code>MakeCrossCoreSetCodegenCCE</code> 和 <code>MakeCrossCoreWaitCodegenCCE</code></td></tr>
+              <tr><th scope="row">目标架构与 1∶2 执行组</th><td><a href="https://gitcode.com/cann/pypto/blob/a98684baac23c8016c287866f20baf1a11922a01/python/pypto_pro/runtime/compile_config.py">compile_config.py</a> · 950 目标 <code>dav-3510</code>，第 216 行起</td></tr>
+              <tr><th scope="row">硬件视图与官方章节</th><td><a href="https://pypto.gitcode.com/guide/programming_guide/pro/development/cube_vector_fusion.html">官方 CV 融合计算</a> · <a href="https://pypto.gitcode.com/guide/programming_guide/pro/programming_paradigm/abstract_hardware_architecture.html">Ascend 950 AIC / AIV 与搬运通路</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="minor">本页依据官方章节和 <code>cann/pypto</code> 提交 <code>a98684b</code>。源码链接固定到该提交，定位行号写在文字中。交互展示的是数据依赖与有效数据量，性能和硬件计数需要另做 NPU 实测。</p>
+      </section>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const traces = {
+        basic: {
+          name: "GM · Matmul + Softmax",
+          steps: [
+            {
+              label: "Cube 乘加",
+              title: "AIC 先产出一块矩阵乘结果",
+              route: [["GM 中的 A / B", "data"], ["L1 → L0A / L0B", "cube"], ["L0C", "cube"]],
+              text: "AIC 取一个 M 块和一个 N 块，把完整的 K=128 做完，得到最大 64×64 的 FP32 输出块。",
+              order: "MTE2 搬入 → MTE1 搬入 L0 → M 流水做乘加。"
+            },
+            {
+              label: "写 workspace",
+              title: "FIX 将 S 搬到 GM",
+              route: [["S 块 · L0C", "cube"], ["pl.store · FIX", "cube"], ["workspace · GM", "data"]],
+              text: "每块写入 workspace 的 [m_base, n_off] 对应区域。整组所有 M / N 块写完后，Cube 才设置事件 0。",
+              order: "SET 在 FIX 上等待先前的写入。默认 INTRA_BLOCK 模式通知同组两颗 AIV。"
+            },
+            {
+              label: "AIV 起读",
+              title: "两个 AIV 分别读取自己的行",
+              route: [["workspace · GM", "data"], ["pl.load · MTE2", "vector"], ["各自的 UB", "vector"]],
+              text: "两个 AIV 先等待同一个组内事件，再读取各自最多 32 行。每次装入 64 列的有效范围。",
+              order: "WAIT 放在 MTE2 上，阻止后续搬入早于 S 写完。"
+            },
+            {
+              label: "三遍 Softmax",
+              title: "AIV 扫描整行再归一化",
+              route: [["AIV UB", "vector"], ["V · max / exp / sum / div", "vector"], ["out · GM", "data"]],
+              text: "第一遍求整行最大值，第二遍求整行指数和，第三遍重新计算指数并归一化。每遍都可从 GM workspace 重读 S。",
+              order: "带 mutex 的 TileGroup 管理 MTE2 / V / MTE3 的核内依赖。"
+            }
+          ]
+        },
+        flash: {
+          name: "片上 · FlashAttention",
+          steps: [
+            {
+              label: "QK 到 UB",
+              title: "AIC 算分数，并把结果分给两颗 AIV",
+              route: [["Q/K · GM", "data"], ["QK 分数 · L0C", "cube"], ["两颗 AIV 的 UB", "vector"]],
+              text: "源码按 [KV, Query] 放分数，FIX 用 DualModeSplitN 按 Query 切分。每颗 AIV 得到自己负责的分数。",
+              order: "AIC 先等 UB 槽空出来。FIX 搬完后发就绪事件 0/1，AIV 在 V 等。"
+            },
+            {
+              label: "权重到 L1",
+              title: "AIV 更新在线统计，再把 P 写进 Cube L1",
+              route: [["分数 · AIV UB", "vector"], ["SIMD VF · 指数权重 P", "vector"], ["P · Cube L1", "cube"]],
+              text: "VF 读完 QK 后归还对应 UB 槽。两颗 AIV 把各自的 FP16 指数权重 insert 到同一 L1 槽的不同区域。",
+              order: "两个 AIV 从 MTE3 发 P 就绪事件 4/5/6，AIC 在 MTE1 等两路。"
+            },
+            {
+              label: "PV 到 UB",
+              title: "Cube 用 P 和 V 做乘加",
+              route: [["P / V · L1", "cube"], ["PV 部分和 · L0C", "cube"], ["两颗 AIV 的 UB", "vector"]],
+              text: "AIC 将 P / V 送入 L0A / L0B，得到当前 KV 块的 PV 部分和，沿 Query 的 M 轴分给两颗 AIV。",
+              order: "FIX 等 PV 的旧 UB 槽已释放，写完发事件 7/8。"
+            },
+            {
+              label: "更新并释放",
+              title: "AIV 合并部分和，最后一块写出 O",
+              route: [["PV · UB", "vector"], ["VF · 更新 running_o", "vector"], ["O · GM", "data"]],
+              text: "历史输出乘上最大值修正系数，再加当前 PV。最后一块才除以累计分母，并将有效结果写回 GM。",
+              order: "读完 PV 后 AIV 在 V 发释放事件 9/10，AIC 才能重用这个 UB 槽。"
+            }
+          ]
+        }
+      };
+
+      const byId = id => document.getElementById(id);
+      const modeControls = byId("trace-mode");
+      const modes = [...modeControls.querySelectorAll("button")];
+      const stepNav = byId("step-nav");
+      const previous = byId("step-prev");
+      const next = byId("step-next");
+      let currentTrace = traces.basic;
+      let currentStep = 0;
+
+      function showStep(index) {
+        const step = currentTrace.steps[index];
+        currentStep = index;
+        byId("step-count").textContent = currentTrace.name + " · 第 " + (index + 1) + " 步 / " + currentTrace.steps.length;
+        byId("step-title").textContent = step.title;
+        byId("step-text").textContent = step.text;
+        byId("step-order").textContent = step.order;
+        const nodes = step.route.map(([name, type]) => {
+          const item = document.createElement("li");
+          const node = document.createElement("span");
+          node.className = "node " + type;
+          node.textContent = name;
+          item.append(node);
+          return item;
+        });
+        byId("step-route").replaceChildren(...nodes);
+        [...stepNav.children].forEach((button, position) => {
+          button.setAttribute("aria-pressed", String(position === index));
+        });
+        previous.disabled = index === 0;
+        next.disabled = index === currentTrace.steps.length - 1;
+      }
+
+      function selectTrace(mode) {
+        currentTrace = traces[mode];
+        modes.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+        const buttons = currentTrace.steps.map((step, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = step.label;
+          button.setAttribute("aria-controls", "trace-detail");
+          button.addEventListener("click", () => showStep(index));
+          return button;
+        });
+        stepNav.replaceChildren(...buttons);
+        showStep(0);
+      }
+
+      modes.forEach(button => button.addEventListener("click", () => selectTrace(button.dataset.mode)));
+      previous.addEventListener("click", () => showStep(currentStep - 1));
+      next.addEventListener("click", () => showStep(currentStep + 1));
+      selectTrace("basic");
+      modeControls.hidden = false;
+      stepNav.hidden = false;
+      byId("trace-actions").hidden = false;
+
+      const columnsPerTile = 64;
+      const rowsPerTile = 64;
+      const rowsPerAiv = 32;
+      const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 });
+      const shapeForm = byId("shape-form");
+      const rowLabel = (first, end) => {
+        if (first >= end) return "跳过";
+        if (first === end - 1) return String(first);
+        return first + "–" + (end - 1);
+      };
+
+      function formatBytes(bytes) {
+        if (bytes >= 1048576) return number.format(bytes / 1048576) + " MiB";
+        if (bytes >= 1024) return number.format(bytes / 1024) + " KiB";
+        return number.format(bytes) + " B";
+      }
+
+      function drawShape(m, n, groupCount) {
+        const mTiles = Math.ceil(m / rowsPerTile);
+        const nTiles = Math.ceil(n / columnsPerTile);
+        const lastColumns = n - (nTiles - 1) * columnsPerTile;
+        const rows = [];
+        for (let mi = 0; mi < mTiles; mi++) {
+          const start = mi * rowsPerTile;
+          const middle = Math.min(start + rowsPerAiv, m);
+          const end = Math.min(start + rowsPerTile, m);
+          const row = document.createElement("tr");
+          const values = [mi, mi % groupCount, rowLabel(start, end), rowLabel(start, middle), rowLabel(middle, end)];
+          values.forEach((value, index) => {
+            const cell = document.createElement(index === 0 ? "th" : "td");
+            if (index === 0) cell.scope = "row";
+            cell.className = "num";
+            cell.textContent = String(value);
+            row.append(cell);
+          });
+          rows.push(row);
+        }
+        byId("shape-rows").replaceChildren(...rows);
+        const idle = Math.max(0, groupCount - mTiles);
+        const idleNote = idle ? " 其中 " + idle + " 个执行组没有分到 M 块。" : "";
+        byId("shape-summary").textContent = mTiles + " 个 M 块、" + nTiles + " 个 N 块。最后一个 N 块有 " +
+          lastColumns + " 列。M 块 mi 由组 mi % " + groupCount + " 处理。" + idleNote;
+        const write = m * n * 4;
+        byId("gm-write").textContent = formatBytes(write);
+        byId("gm-read").textContent = formatBytes(write * 3);
+        byId("gm-total").textContent = formatBytes(write * 4);
+      }
+
+      function updateShape() {
+        drawShape(byId("shape-m").valueAsNumber, byId("shape-n").valueAsNumber, byId("shape-groups").valueAsNumber);
+      }
+      shapeForm.addEventListener("submit", event => {
+        event.preventDefault();
+        if (shapeForm.reportValidity()) updateShape();
+      });
+      shapeForm.hidden = false;
+      updateShape();
+    })();
+  </script>
+</body>
+</html>
