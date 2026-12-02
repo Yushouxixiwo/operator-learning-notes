@@ -1,36 +1,52 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>算子学习笔记</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #f5f8f5; color: #182c2d; font: 1rem/1.65 system-ui, "Microsoft YaHei", sans-serif; }
-    .shell { width: min(100% - 2rem, 52rem); margin-inline: auto; }
-    header { padding: 2.85rem 0 2.5rem; background: #112f30; border-bottom: 4px solid #77cca8; color: #f4fbf8; }
-    h1, h2, p { margin: 0; }
-    h1 { font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.2; }
-    main { padding-block: 1.9rem 3rem; }
-    ul { list-style: none; padding: 0; }
-    li { padding: 1rem 1.1rem; border: 1px solid #cbdad5; border-radius: .6rem; background: white; }
-    a { color: #076653; font-weight: 700; text-underline-offset: .2em; }
-    a:focus-visible { outline: 3px solid #087c68; outline-offset: 3px; }
-    li p { margin-top: .35rem; color: #496163; }
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6ef">
+<meta name="description" content="算子与高性能计算交互学习目录：Attention / KDA、通信计算融合 MC²，以及可交互实验。">
+<title>算子学习目录 · Operator Learning Notes</title>
+<style>
+:root{--ink:#172524;--muted:#63736e;--paper:#f4f6ef;--card:#fffefa;--line:#dce4d9;--green:#0d7866;--lime:#c8f169;--shadow:0 18px 50px #12352d12}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 Inter,"Segoe UI","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{max-width:1060px;margin:auto;padding:0 26px}
+header{border-bottom:1px solid var(--line);padding:17px 0;color:var(--muted);font-size:13px}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.brand{font-weight:800;letter-spacing:.08em;color:var(--green)}
+.hero{padding:74px 0 56px;background:radial-gradient(ellipse at 82% 0%,#d9f0bc 0,transparent 32%),linear-gradient(135deg,#f8f9f2,#eef5ea)}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--green);text-transform:uppercase}
+h1{font-size:clamp(42px,7vw,72px);letter-spacing:-.055em;line-height:1.05;margin:17px 0 14px}
+.lead{max-width:670px;font-size:19px;color:#465752}.count{margin-top:24px;color:var(--muted);font-size:13px}
+main{padding:50px 0 70px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:20px}
+h2{margin:0;font-size:28px;letter-spacing:-.035em}.section-head p{margin:0;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.card{display:flex;flex-direction:column;min-height:250px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:25px;box-shadow:var(--shadow);transition:transform .18s,border-color .18s}
+.card:hover{transform:translateY(-3px);border-color:#8dbbad}
+.tag{font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--green)}
+h3{font-size:24px;line-height:1.22;letter-spacing:-.03em;margin:12px 0 8px}
+.card p{margin:0;color:var(--muted)}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.pill{border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:12px;color:#52635c}
+.go{margin-top:auto;padding-top:22px;color:var(--green);font-size:14px;font-weight:800}
+.next{margin-top:35px;padding:20px 23px;border-radius:14px;background:#eaf4e8;border-left:4px solid var(--green)}
+.next strong{display:block;margin-bottom:4px}.next p{margin:0;color:#4e615a;font-size:14px}
+footer{border-top:1px solid var(--line);padding:24px 0 34px;color:var(--muted);font-size:13px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.section-head{display:block}.section-head p{margin-top:7px}.hero{padding:55px 0 42px}.card{min-height:220px}.wrap{padding:0 18px}}
+</style>
 </head>
 <body>
-  <header><div class="shell"><h1>算子学习笔记</h1></div></header>
-  <main class="shell">
-    <section aria-labelledby="pypto-title">
-      <h2 id="pypto-title">PyPTO-Pro</h2>
-      <ul>
-        <li>
-          <a href="pypto-pro/cv-fusion/index.html">Cube–Vector 融合怎么跑</a>
-          <p>沿着 Matmul + Softmax 和 FlashAttention 看 Ascend 950 的分核、DMA、跨核同步与片上流水。</p>
-        </li>
-      </ul>
-    </section>
-  </main>
-</body>
-</html>
+<header><div class="wrap"><a class="brand" href="./">OPERATOR LEARNING NOTES</a><a href="https://github.com/Yushouxixiwo/operator-learning-notes" target="_blank" rel="noopener">GitHub ↗</a></div></header>
+<section class="hero"><div class="wrap"><div class="eyebrow">学习目录 / Learning index</div><h1>从理解算子，<br>到理解系统。</h1><p class="lead">用循序讲解、公式推演和交互实验，学习注意力算子、状态更新，以及通信与计算的协同优化。</p><div class="count">专题 3 个　·　交互微课与实验室 4 个　·　系统课程 1 套　·　持续整理中</div></div></section>
+<main class="wrap">
+<div class="section-head"><h2>按主题学习</h2><p>每个专题可独立阅读；先修和预计时间见卡片。</p></div>
+<div class="grid">
+<a class="card" href="course.html"><span class="tag">01 / Attention · KDA</span><h3>从 Attention 走到 KDA</h3><p>从标准 Attention、FlashAttention 与线性 Attention 出发，逐步理解 Delta Rule、Gated DeltaNet、Kimi Delta Attention，以及 Decode / Prefill 的实现思路。</p><div class="meta"><span class="pill">循序微课</span><span class="pill">7 节</span><span class="pill">约 30 分钟</span></div><span class="go">开始学习 →</span></a>
+<a class="card" href="lab.html"><span class="tag">01 / Interactive Lab</span><h3>KDA：记忆的时间尺度</h3><p>交互观察逐通道衰减与 Delta Rule 状态更新，比较 Decode 和 Prefill 的优化路线，并浏览 PyPTO / Pro 实现思路。</p><div class="meta"><span class="pill">动手实验</span><span class="pill">KDA</span><span class="pill">需先了解基本公式</span></div><span class="go">打开 KDA 实验室 →</span></a>
+<a class="card" href="flash-attention.html"><span class="tag">01 / FlashAttention</span><h3>FlashAttention：分块也能算对</h3><p>从加权平均开始，用逐块实验理解在线 softmax、最大值 m、分母 l、分子 a，以及为什么重缩放能保持结果不变。</p><div class="meta"><span class="pill">独立专题</span><span class="pill">约 15 分钟</span><span class="pill">衔接线性 Attention / KDA</span></div><span class="go">打开 FlashAttention 微课 →</span></a>
+<a class="card" href="communication/index.html"><span class="tag">02 / Communication · Systematic Course</span><h3>PyPTO-Pro 通算融合知识体系</h3><p>从通算基础与 Ascend 950 硬件，到 PyPTO-Pro 通信编程、算子开发调测、模型集成和整网验收，按三个阶段系统学习。</p><div class="meta"><span class="pill">12 个章节（含导读）</span><span class="pill">全书搜索</span><span class="pill">配套图解</span></div><span class="go">进入通算知识体系 →</span></a>
+<a class="card" href="mc2-study.html"><span class="tag">02 / Communication × Compute</span><h3>通算融合算子 MC²</h3><p>学习如何将通信与计算切成小块并安排流水并行，了解 Matmul + 集合通信、MoE Dispatch / Combine 的应用和性能边界。</p><div class="meta"><span class="pill">入门微课</span><span class="pill">约 10 分钟</span><span class="pill">Ascend C / CANN</span></div><span class="go">学习 MC² →</span></a>
+<a class="card" href="pypto-pro/cv-fusion/index.html"><span class="tag">03 / PyPTO-Pro</span><h3>PyPTO-Pro 的 Cube–Vector 融合</h3><p>沿着一个算例看 Cube 和 Vector 如何分工，以及两者如何交换数据、同步和交叠执行。</p><div class="meta"><span class="pill">Ascend 950</span><span class="pill">源码解读</span></div><span class="go">阅读 CV 融合详解 →</span></a>
+</div>
+<div class="next"><strong>建议路线</strong><p>初学者可先读 Attention 基础，再打开 FlashAttention 专题，随后继续线性 Attention 与 KDA；通算方向先读 MC² 入门，再进入 PyPTO-Pro 通算融合知识体系，按基础与硬件 → 框架与开发 → 集成与验收的顺序学习。</p></div>
+</main>
+<footer><div class="wrap">Operator Learning Notes · 交互中的数值示例用于教学；具体 API 与性能请以对应平台文档和实测为准。</div></footer>
+</body></html>
